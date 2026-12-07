@@ -1,0 +1,21 @@
+# Maven build output
+target/
+
+# NetBeans files
+nbproject/private/
+build/
+dist/
+nbbuild/
+nbdist/
+
+# IDE files
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# Local environment files
+.env
+.env.*
+!.env.example
