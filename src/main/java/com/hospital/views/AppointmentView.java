@@ -19,7 +19,6 @@ import java.util.List;
 
 public class AppointmentView extends JFrame {
 
-    // COLOUR THEME
     private final Color DARK_BLUE = new Color(23, 54, 93);
     private final Color LIGHT_BACKGROUND = new Color(241, 245, 249);
     private final Color WHITE = Color.WHITE;
@@ -29,9 +28,11 @@ public class AppointmentView extends JFrame {
     private final Color ORANGE = new Color(234, 142, 36);
     private final Color TEXT_COLOR = new Color(51, 65, 85);
 
-    private AppointmentDAO appointmentDAO;
+    private final AppointmentDAO appointmentDAO;
+    private final String role;
+    private final boolean canManageAppointments;
+    private final boolean canDeleteAppointments;
 
-    // FORM FIELDS
     private JTextField patientIdField;
     private JTextField doctorsIdField;
     private JTextField dateField;
@@ -40,39 +41,67 @@ public class AppointmentView extends JFrame {
 
     private JComboBox<String> statusCombo;
 
-    // TABLE
     private JTable appointmentTable;
     private DefaultTableModel tableModel;
 
-    // STATISTICS
     private JLabel totalLabel;
     private JLabel scheduledLabel;
     private JLabel completedLabel;
     private JLabel cancelledLabel;
 
+    private JButton addButton;
+    private JButton updateButton;
+    private JButton deleteButton;
+
     private int selectedAppointmentId = -1;
 
-    // CONSTRUCTOR
-    public AppointmentView() {
+    public AppointmentView(String role) {
 
-        appointmentDAO = new AppointmentDAO();
+    this.role = role == null ? "" : role.trim();
 
-        setTitle("Hospital Management System - Appointments");
-        setSize(1250, 780);
-        setMinimumSize(new Dimension(950, 650));
-        setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+    // FIX: Initialize the DAO before any possible early return.
+    this.appointmentDAO = new AppointmentDAO();
 
-        getContentPane().setBackground(LIGHT_BACKGROUND);
-        setLayout(new BorderLayout());
+    // Pass authenticated user's role to AppointmentDAO
+    appointmentDAO.setRole(this.role);
 
-        add(createHeader(), BorderLayout.NORTH);
-        add(createMainContent(), BorderLayout.CENTER);
+    this.canManageAppointments =
+            this.role.equalsIgnoreCase("Admin")
+            || this.role.equalsIgnoreCase("Receptionist");
 
-        loadAppointments();
+    this.canDeleteAppointments =
+            this.role.equalsIgnoreCase("Admin");
+
+    if (!this.role.equalsIgnoreCase("Admin")
+            && !this.role.equalsIgnoreCase("Receptionist")
+            && !this.role.equalsIgnoreCase("Doctor")) {
+
+        JOptionPane.showMessageDialog(
+                null,
+                "You do not have permission to access Appointments.",
+                "Access Denied",
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        dispose();
+        return;
     }
 
-    // HEADER
+    setTitle("Hospital Management System - Appointments");
+    setSize(1250, 780);
+    setMinimumSize(new Dimension(950, 650));
+    setLocationRelativeTo(null);
+    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+
+    getContentPane().setBackground(LIGHT_BACKGROUND);
+    setLayout(new BorderLayout());
+
+    add(createHeader(), BorderLayout.NORTH);
+    add(createMainContent(), BorderLayout.CENTER);
+
+    loadAppointments();
+}
+
     private JPanel createHeader() {
 
         JPanel header = new JPanel(new BorderLayout());
@@ -107,7 +136,6 @@ public class AppointmentView extends JFrame {
         return header;
     }
 
-    // MAIN CONTENT
     private JPanel createMainContent() {
 
         JPanel main = new JPanel(new BorderLayout(15, 15));
@@ -129,7 +157,6 @@ public class AppointmentView extends JFrame {
         return main;
     }
 
-    // STATISTICS PANEL
     private JPanel createStatisticsPanel() {
 
         JPanel panel = new JPanel(new GridLayout(1, 4, 15, 0));
@@ -156,7 +183,6 @@ public class AppointmentView extends JFrame {
         return panel;
     }
 
-    // STATISTICS CARD
     private JPanel createStatCard(
             String heading, JLabel value, Color color) {
 
@@ -184,7 +210,6 @@ public class AppointmentView extends JFrame {
         return card;
     }
 
-    // APPOINTMENT FORM
     private JPanel createFormPanel() {
 
         JPanel panel = new JPanel();
@@ -239,10 +264,23 @@ public class AppointmentView extends JFrame {
         addFormField(panel, "Reason", reasonField);
         addFormField(panel, "Appointment Status", statusCombo);
 
+        if (!canManageAppointments) {
+            setFormReadOnly();
+        }
+
         return panel;
     }
 
-    // FORM FIELD STYLING
+    private void setFormReadOnly() {
+
+        patientIdField.setEditable(false);
+        doctorsIdField.setEditable(false);
+        dateField.setEditable(false);
+        reasonField.setEditable(false);
+
+        statusCombo.setEnabled(false);
+    }
+
     private void addFormField(
             JPanel panel, String label, JComponent field) {
 
@@ -272,7 +310,6 @@ public class AppointmentView extends JFrame {
         panel.add(Box.createVerticalStrut(14));
     }
 
-    // COMBO BOX STYLING
     private void styleCombo(JComboBox<String> combo) {
 
         combo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
@@ -280,7 +317,6 @@ public class AppointmentView extends JFrame {
         combo.setForeground(TEXT_COLOR);
     }
 
-    // BUTTON STYLING
     private JButton createButton(String text, Color color) {
 
         JButton button = new JButton(text);
@@ -299,7 +335,6 @@ public class AppointmentView extends JFrame {
         return button;
     }
 
-    // APPOINTMENT TABLE PANEL
     private JPanel createTablePanel() {
 
         JPanel panel = new JPanel(new BorderLayout(10, 15));
@@ -307,7 +342,6 @@ public class AppointmentView extends JFrame {
         panel.setBackground(WHITE);
         panel.setBorder(new EmptyBorder(20, 20, 20, 20));
 
-        // TABLE HEADING AND SEARCH
         JPanel top = new JPanel(new BorderLayout(10, 10));
 
         top.setBackground(WHITE);
@@ -344,7 +378,6 @@ public class AppointmentView extends JFrame {
         top.add(heading, BorderLayout.WEST);
         top.add(searchPanel, BorderLayout.EAST);
 
-        // TABLE COLUMNS
         String[] columns = {
             "Appointment ID",
             "Patient ID",
@@ -377,7 +410,6 @@ public class AppointmentView extends JFrame {
 
         appointmentTable.setShowVerticalLines(false);
 
-        // TABLE HEADER
         JTableHeader tableHeader =
                 appointmentTable.getTableHeader();
 
@@ -390,7 +422,6 @@ public class AppointmentView extends JFrame {
         tableHeader.setPreferredSize(
                 new Dimension(0, 38));
 
-        // ALTERNATING ROW COLOURS
         DefaultTableCellRenderer renderer =
                 new DefaultTableCellRenderer() {
 
@@ -433,7 +464,6 @@ public class AppointmentView extends JFrame {
                     .getColumn(i).setCellRenderer(renderer);
         }
 
-        // TABLE ROW SELECTION
         appointmentTable.getSelectionModel()
                 .addListSelectionListener(e -> {
 
@@ -449,34 +479,24 @@ public class AppointmentView extends JFrame {
                 BorderFactory.createLineBorder(
                         new Color(226, 232, 240)));
 
-        // ACTION BUTTONS
-        JButton addButton = createButton(
-                "Add Appointment", GREEN);
+        addButton = createButton("Add Appointment", GREEN);
+        updateButton = createButton("Update", BLUE);
+        deleteButton = createButton("Delete", RED);
 
-        JButton updateButton = createButton(
-                "Update", BLUE);
+        JButton clearButton = createButton("Clear Form", ORANGE);
+        JButton refreshButton = createButton("Refresh", DARK_BLUE);
 
-        JButton deleteButton = createButton(
-                "Delete", RED);
-
-        JButton clearButton = createButton(
-                "Clear Form", ORANGE);
-
-        JButton refreshButton = createButton(
-                "Refresh", DARK_BLUE);
-
-        // BUTTON SIZES
         addButton.setPreferredSize(new Dimension(135, 40));
         updateButton.setPreferredSize(new Dimension(100, 40));
         deleteButton.setPreferredSize(new Dimension(100, 40));
         clearButton.setPreferredSize(new Dimension(110, 40));
         refreshButton.setPreferredSize(new Dimension(100, 40));
 
-        // BUTTON ACTION LISTENERS
-        addButton.addActionListener(e -> {
-            System.out.println("ADD BUTTON CLICKED");
-            addAppointment();
-        });
+        addButton.setEnabled(canManageAppointments);
+        updateButton.setEnabled(canManageAppointments);
+        deleteButton.setEnabled(canDeleteAppointments);
+
+        addButton.addActionListener(e -> addAppointment());
 
         updateButton.addActionListener(e -> updateAppointment());
 
@@ -486,7 +506,6 @@ public class AppointmentView extends JFrame {
 
         refreshButton.addActionListener(e -> loadAppointments());
 
-        // BUTTON TOOLBAR
         JPanel buttonPanel = new JPanel(
                 new GridLayout(1, 5, 8, 0));
 
@@ -500,7 +519,6 @@ public class AppointmentView extends JFrame {
         buttonPanel.add(clearButton);
         buttonPanel.add(refreshButton);
 
-        // LIVE SEARCH
         searchField.getDocument().addDocumentListener(
                 new DocumentListener() {
 
@@ -527,29 +545,29 @@ public class AppointmentView extends JFrame {
         return panel;
     }
 
-    // ADD APPOINTMENT
+    private boolean checkManagementPermission() {
+
+        if (!canManageAppointments) {
+
+            showError(
+                    "Only Admin and Receptionist users can manage appointments."
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
     private void addAppointment() {
 
-        System.out.println("Starting appointment registration...");
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         try {
 
             Appointment appointment = getFormAppointment();
-
-            System.out.println("Patient ID: "
-                    + appointment.getPatientId());
-
-            System.out.println("Doctor ID: "
-                    + appointment.getDoctorsId());
-
-            System.out.println("Date: "
-                    + appointment.getAppointmentDate());
-
-            System.out.println("Reason: "
-                    + appointment.getReason());
-
-            System.out.println("Status: "
-                    + appointment.getStatus());
 
             boolean success =
                     appointmentDAO.addAppointment(appointment);
@@ -584,8 +602,11 @@ public class AppointmentView extends JFrame {
         }
     }
 
-    // UPDATE APPOINTMENT
     private void updateAppointment() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (selectedAppointmentId == -1) {
 
@@ -627,8 +648,12 @@ public class AppointmentView extends JFrame {
         }
     }
 
-    // DELETE APPOINTMENT
     private void deleteAppointment() {
+
+        if (!canDeleteAppointments) {
+    showError("Only Admin users can delete appointments.");
+    return;
+}
 
         if (selectedAppointmentId == -1) {
 
@@ -676,7 +701,6 @@ public class AppointmentView extends JFrame {
         }
     }
 
-    // GET FORM DATA
     private Appointment getFormAppointment() {
 
         int patientId;
@@ -717,6 +741,11 @@ public class AppointmentView extends JFrame {
 
         String reason = reasonField.getText().trim();
 
+        if (reason.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Appointment reason is required.");
+        }
+
         String status =
                 statusCombo.getSelectedItem().toString();
 
@@ -729,7 +758,6 @@ public class AppointmentView extends JFrame {
         );
     }
 
-    // LOAD APPOINTMENTS
     private void loadAppointments() {
 
         try {
@@ -749,7 +777,6 @@ public class AppointmentView extends JFrame {
         }
     }
 
-    // SEARCH APPOINTMENTS
     private void searchAppointments() {
 
         try {
@@ -770,7 +797,6 @@ public class AppointmentView extends JFrame {
         }
     }
 
-    // DISPLAY APPOINTMENTS
     private void displayAppointments(
             List<Appointment> appointments) {
 
@@ -827,7 +853,6 @@ public class AppointmentView extends JFrame {
                 String.valueOf(cancelled));
     }
 
-    // SELECT APPOINTMENT
     private void selectAppointment() {
 
         int row = appointmentTable.getSelectedRow();
@@ -858,7 +883,6 @@ public class AppointmentView extends JFrame {
         }
     }
 
-    // CLEAR FORM
     private void clearForm() {
 
         patientIdField.setText("");
@@ -873,7 +897,6 @@ public class AppointmentView extends JFrame {
         appointmentTable.clearSelection();
     }
 
-    // ERROR MESSAGE
     private void showError(String message) {
 
         JOptionPane.showMessageDialog(
@@ -884,7 +907,6 @@ public class AppointmentView extends JFrame {
         );
     }
 
-    // MAIN METHOD
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
@@ -901,7 +923,7 @@ public class AppointmentView extends JFrame {
                         + ex.getMessage());
             }
 
-            new AppointmentView().setVisible(true);
+            new AppointmentView("Admin").setVisible(true);
         });
     }
 }

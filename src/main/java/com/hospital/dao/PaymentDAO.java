@@ -13,8 +13,38 @@ import java.util.List;
 
 public class PaymentDAO {
 
+    private String role = "";
+
+    // Set the role of the currently logged-in user
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // Check whether the user can access payments
+    private boolean canAccessPayments() {
+
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Receptionist")
+                || role.equalsIgnoreCase("Accountant");
+    }
+
+    // Check whether the user can manage payments
+    private boolean canManagePayments() {
+        return canAccessPayments();
+    }
+
+    // Only Admin can delete payments
+    private boolean canDeletePayments() {
+        return role.equalsIgnoreCase("Admin");
+    }
+
     // Add a new payment
     public boolean addPayment(Payment payment) {
+
+        if (!canManagePayments()) {
+            System.out.println("Access denied: Cannot add payments.");
+            return false;
+        }
 
         String sql = "INSERT INTO payments "
                 + "(bill_id, amount_paid, payment_method) "
@@ -37,6 +67,11 @@ public class PaymentDAO {
 
     // Update an existing payment
     public boolean updatePayment(Payment payment) {
+
+        if (!canManagePayments()) {
+            System.out.println("Access denied: Cannot update payments.");
+            return false;
+        }
 
         String sql = "UPDATE payments SET bill_id = ?, "
                 + "amount_paid = ?, payment_method = ? "
@@ -61,6 +96,11 @@ public class PaymentDAO {
     // Delete a payment
     public boolean deletePayment(int paymentId) {
 
+        if (!canDeletePayments()) {
+            System.out.println("Access denied: Only Admin can delete payments.");
+            return false;
+        }
+
         String sql = "DELETE FROM payments WHERE payment_id = ?";
 
         try (Connection conn = DBConnection.getConnection();
@@ -80,6 +120,11 @@ public class PaymentDAO {
     public List<Payment> getAllPayments() {
 
         List<Payment> payments = new ArrayList<>();
+
+        if (!canAccessPayments()) {
+            System.out.println("Access denied: Cannot view payments.");
+            return payments;
+        }
 
         String sql = "SELECT * FROM payments ORDER BY payment_id DESC";
 
@@ -107,10 +152,15 @@ public class PaymentDAO {
         return payments;
     }
 
-    // Search payments by payment ID or bill ID
+    // Search payments
     public List<Payment> searchPayments(String keyword) {
 
         List<Payment> payments = new ArrayList<>();
+
+        if (!canAccessPayments()) {
+            System.out.println("Access denied: Cannot search payments.");
+            return payments;
+        }
 
         String sql = "SELECT * FROM payments "
                 + "WHERE CAST(payment_id AS CHAR) LIKE ? "

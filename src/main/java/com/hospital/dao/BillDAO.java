@@ -13,8 +13,37 @@ import java.util.List;
 
 public class BillDAO {
 
+    private String role = "";
+
+    // SET THE CURRENT USER ROLE
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // CHECK BILL ACCESS
+    private boolean canAccessBills() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Receptionist")
+                || role.equalsIgnoreCase("Accountant");
+    }
+
+    // CHECK BILL MANAGEMENT PERMISSION
+    private boolean canManageBills() {
+        return canAccessBills();
+    }
+
+    // ONLY ADMIN CAN DELETE BILLS
+    private boolean canDeleteBills() {
+        return role.equalsIgnoreCase("Admin");
+    }
+
     // ADD BILL
     public boolean addBill(Bill bill) {
+
+        if (!canManageBills()) {
+            System.out.println("Access denied: You cannot add bills.");
+            return false;
+        }
 
         String sql = "INSERT INTO bills "
                 + "(patient_id, total_amount, status) "
@@ -38,6 +67,11 @@ public class BillDAO {
 
     // UPDATE BILL
     public boolean updateBill(Bill bill) {
+
+        if (!canManageBills()) {
+            System.out.println("Access denied: You cannot update bills.");
+            return false;
+        }
 
         String sql = "UPDATE bills SET "
                 + "patient_id = ?, total_amount = ?, status = ? "
@@ -63,6 +97,11 @@ public class BillDAO {
     // DELETE BILL
     public boolean deleteBill(int billId) {
 
+        if (!canDeleteBills()) {
+            System.out.println("Access denied: Only Admin can delete bills.");
+            return false;
+        }
+
         String sql = "DELETE FROM bills WHERE bill_id = ?";
 
         try (Connection conn = DBConnection.getConnection();
@@ -83,6 +122,11 @@ public class BillDAO {
     public List<Bill> getAllBills() {
 
         List<Bill> bills = new ArrayList<>();
+
+        if (!canAccessBills()) {
+            System.out.println("Access denied: You cannot view bills.");
+            return bills;
+        }
 
         String sql = "SELECT * FROM bills ORDER BY bill_id DESC";
 
@@ -117,6 +161,11 @@ public class BillDAO {
 
         List<Bill> bills = new ArrayList<>();
 
+        if (!canAccessBills()) {
+            System.out.println("Access denied: You cannot search bills.");
+            return bills;
+        }
+
         String sql = "SELECT * FROM bills WHERE "
                 + "CAST(bill_id AS CHAR) LIKE ? "
                 + "OR CAST(patient_id AS CHAR) LIKE ? "
@@ -127,7 +176,7 @@ public class BillDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            String search = "%" + keyword + "%";
+            String search = "%" + (keyword == null ? "" : keyword) + "%";
 
             for (int i = 1; i <= 4; i++) {
                 pst.setString(i, search);

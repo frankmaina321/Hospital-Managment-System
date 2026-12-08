@@ -32,6 +32,11 @@ public class PrescriptionView extends JFrame {
     private final DoctorDAO doctorDAO =
             new DoctorDAO();
 
+    private final String role;
+
+    private final boolean canManagePrescriptions;
+    private final boolean canDeletePrescriptions;
+
     private JComboBox<IdNameChoice> cmbPatient;
     private JComboBox<IdNameChoice> cmbDoctor;
 
@@ -40,6 +45,11 @@ public class PrescriptionView extends JFrame {
 
     private JTable prescriptionTable;
     private DefaultTableModel tableModel;
+
+    private JButton btnAdd;
+    private JButton btnUpdate;
+    private JButton btnDelete;
+    private JButton btnClear;
 
     private int selectedPrescriptionId = -1;
 
@@ -56,22 +66,55 @@ public class PrescriptionView extends JFrame {
     private final Color ORANGE = new Color(230, 126, 34);
     private final Color LIGHT = new Color(245, 247, 250);
 
-    public PrescriptionView() {
+    public PrescriptionView(String role) {
 
-        setTitle("Hospital Management System - Prescriptions");
-        setSize(1100, 700);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
+    this.role = role == null ? "" : role.trim();
 
-        getContentPane().setBackground(LIGHT);
+    // Pass authenticated user's role to all DAOs
+    prescriptionDAO.setRole(this.role);
+    patientDAO.setRole(this.role);
+    doctorDAO.setRole(this.role);
 
-        add(createHeader(), BorderLayout.NORTH);
-        add(createMainPanel(), BorderLayout.CENTER);
+    boolean authorized =
+            this.role.equalsIgnoreCase("Admin")
+            || this.role.equalsIgnoreCase("Doctor")
+            || this.role.equalsIgnoreCase("Pharmacist");
 
-        loadDropdowns();
-        loadPrescriptions();
+    // Initialize permissions before any possible return.
+    this.canManagePrescriptions = authorized;
+
+    this.canDeletePrescriptions =
+            authorized && this.role.equalsIgnoreCase("Admin");
+
+    if (!authorized) {
+
+        JOptionPane.showMessageDialog(
+                null,
+                "You do not have permission to access Prescriptions.",
+                "Access Denied",
+                JOptionPane.ERROR_MESSAGE
+        );
+
+        dispose();
+        return;
     }
+
+    setTitle("Hospital Management System - Prescriptions");
+    setSize(1100, 700);
+    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+    setLocationRelativeTo(null);
+    setLayout(new BorderLayout(10, 10));
+
+    getContentPane().setBackground(LIGHT);
+
+    add(createHeader(), BorderLayout.NORTH);
+    add(createMainPanel(), BorderLayout.CENTER);
+
+    loadDropdowns();
+    loadPrescriptions();
+
+    applyRolePermissions();
+}
 
     // ==========================================
     // HEADER
@@ -156,13 +199,16 @@ public class PrescriptionView extends JFrame {
         cmbDoctor = new JComboBox<>();
 
         txtPrescriptionDate = createTextField();
-
         txtPrescriptionDate.setText(LocalDate.now().toString());
 
         addField(fields, "Select Patient", cmbPatient);
         addField(fields, "Select Doctor", cmbDoctor);
-        addField(fields, "Prescription Date (YYYY-MM-DD)",
-                txtPrescriptionDate);
+
+        addField(
+                fields,
+                "Prescription Date (YYYY-MM-DD)",
+                txtPrescriptionDate
+        );
 
         outer.add(fields, BorderLayout.CENTER);
 
@@ -172,10 +218,11 @@ public class PrescriptionView extends JFrame {
 
         buttons.setBackground(Color.WHITE);
 
-        JButton btnAdd = createButton("Add Prescription", GREEN);
-        JButton btnUpdate = createButton("Update Prescription", BLUE);
-        JButton btnDelete = createButton("Delete Prescription", RED);
-        JButton btnClear = createButton("Clear Form", ORANGE);
+        btnAdd = createButton("Add Prescription", GREEN);
+        btnUpdate = createButton("Update Prescription", BLUE);
+        btnDelete = createButton("Delete Prescription", RED);
+        btnClear = createButton("Clear Form", ORANGE);
+
         JButton btnRefresh = createButton("Refresh", NAVY);
 
         btnAdd.addActionListener(e -> addPrescription());
@@ -321,6 +368,56 @@ public class PrescriptionView extends JFrame {
     }
 
     // ==========================================
+    // ROLE PERMISSIONS
+    // ==========================================
+
+    private void applyRolePermissions() {
+
+        btnAdd.setEnabled(canManagePrescriptions);
+        btnUpdate.setEnabled(canManagePrescriptions);
+        btnDelete.setEnabled(canDeletePrescriptions);
+        btnClear.setEnabled(canManagePrescriptions);
+
+        cmbPatient.setEnabled(canManagePrescriptions);
+        cmbDoctor.setEnabled(canManagePrescriptions);
+        txtPrescriptionDate.setEnabled(canManagePrescriptions);
+    }
+
+    private boolean checkManagementPermission() {
+
+        if (!canManagePrescriptions) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "You do not have permission to manage prescriptions.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean checkDeletePermission() {
+
+        if (!canDeletePrescriptions) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only administrators can delete prescriptions.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    // ==========================================
     // LOAD PATIENT AND DOCTOR DROPDOWNS
     // ==========================================
 
@@ -418,6 +515,10 @@ public class PrescriptionView extends JFrame {
 
     private void addPrescription() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         Prescription prescription = getPrescriptionFromForm();
 
         if (prescription == null) {
@@ -453,6 +554,10 @@ public class PrescriptionView extends JFrame {
     // ==========================================
 
     private void updatePrescription() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (selectedPrescriptionId == -1) {
 
@@ -503,6 +608,10 @@ public class PrescriptionView extends JFrame {
     // ==========================================
 
     private void deletePrescription() {
+
+        if (!checkDeletePermission()) {
+            return;
+        }
 
         if (selectedPrescriptionId == -1) {
 
@@ -795,8 +904,7 @@ public class PrescriptionView extends JFrame {
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-            new PrescriptionView().setVisible(true);
+            new PrescriptionView("Admin").setVisible(true);
         });
     }
 }
-

@@ -32,9 +32,34 @@ public class PaymentView extends JFrame {
     private final PaymentDAO paymentDAO = new PaymentDAO();
     private final BillDAO billDAO = new BillDAO();
 
+    private final String role;
+    private final boolean canManagePayments;
+    private final boolean canDeletePayments;
+
     private int selectedPaymentId = -1;
 
-    public PaymentView() {
+    public PaymentView(String role) {
+
+        this.role = role == null ? "" : role.trim();
+	paymentDAO.setRole(this.role);
+
+        boolean authorized =
+                this.role.equalsIgnoreCase("Admin")
+                || this.role.equalsIgnoreCase("Receptionist")
+                || this.role.equalsIgnoreCase("Accountant");
+
+        this.canManagePayments = authorized;
+        this.canDeletePayments =
+                this.role.equalsIgnoreCase("Admin");
+
+        if (!authorized) {
+            JOptionPane.showMessageDialog(
+                    null,
+                    "Access denied! You are not authorized to access Payments."
+            );
+            dispose();
+            return;
+        }
 
         setTitle("Hospital Management System - Payments");
         setSize(1100, 700);
@@ -43,6 +68,14 @@ public class PaymentView extends JFrame {
         setLayout(new BorderLayout(10, 10));
 
         getContentPane().setBackground(new Color(245, 247, 250));
+
+        initializeComponents();
+
+        loadBills();
+        loadPayments();
+    }
+
+    private void initializeComponents() {
 
         // HEADER
         JPanel header = new JPanel();
@@ -82,15 +115,22 @@ public class PaymentView extends JFrame {
         addField(formPanel, gbc, "Payment Method:", methodCombo, 2);
 
         // BUTTONS
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        JPanel buttonPanel = new JPanel(
+                new FlowLayout(FlowLayout.CENTER, 10, 10));
         buttonPanel.setBackground(Color.WHITE);
 
-        addButton = createButton("Add Payment", new Color(40, 167, 69));
-        updateButton = createButton("Update", new Color(0, 123, 255));
-        deleteButton = createButton("Delete", new Color(220, 53, 69));
-        clearButton = createButton("Clear", new Color(255, 152, 0));
-        refreshButton = createButton("Refresh", new Color(25, 42, 86));
-        closeButton = createButton("Close", new Color(108, 117, 125));
+        addButton = createButton(
+                "Add Payment", new Color(40, 167, 69));
+        updateButton = createButton(
+                "Update", new Color(0, 123, 255));
+        deleteButton = createButton(
+                "Delete", new Color(220, 53, 69));
+        clearButton = createButton(
+                "Clear", new Color(255, 152, 0));
+        refreshButton = createButton(
+                "Refresh", new Color(25, 42, 86));
+        closeButton = createButton(
+                "Close", new Color(108, 117, 125));
 
         buttonPanel.add(addButton);
         buttonPanel.add(updateButton);
@@ -98,6 +138,8 @@ public class PaymentView extends JFrame {
         buttonPanel.add(clearButton);
         buttonPanel.add(refreshButton);
         buttonPanel.add(closeButton);
+
+        applyRolePermissions();
 
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.setBackground(new Color(245, 247, 250));
@@ -107,7 +149,8 @@ public class PaymentView extends JFrame {
         add(topPanel, BorderLayout.CENTER);
 
         // SEARCH
-        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel searchPanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT));
         searchPanel.setBackground(Color.WHITE);
 
         JLabel searchLabel = new JLabel("Search Payments:");
@@ -160,15 +203,16 @@ public class PaymentView extends JFrame {
         updateButton.addActionListener(e -> updatePayment());
         deleteButton.addActionListener(e -> deletePayment());
         clearButton.addActionListener(e -> clearFields());
+
         refreshButton.addActionListener(e -> {
             loadBills();
             loadPayments();
             clearFields();
         });
+
         closeButton.addActionListener(e -> dispose());
 
         searchButton.addActionListener(e -> searchPayments());
-
         searchField.addActionListener(e -> searchPayments());
 
         paymentTable.getSelectionModel().addListSelectionListener(e -> {
@@ -176,13 +220,55 @@ public class PaymentView extends JFrame {
                 selectPayment();
             }
         });
-
-        loadBills();
-        loadPayments();
     }
 
-    private void addField(JPanel panel, GridBagConstraints gbc,
-                          String label, JComponent field, int row) {
+    // ROLE PERMISSIONS
+    private void applyRolePermissions() {
+
+        addButton.setEnabled(canManagePayments);
+        updateButton.setEnabled(canManagePayments);
+        clearButton.setEnabled(canManagePayments);
+
+        deleteButton.setEnabled(canDeletePayments);
+
+        billCombo.setEnabled(canManagePayments);
+        amountField.setEnabled(canManagePayments);
+        methodCombo.setEnabled(canManagePayments);
+    }
+
+    private boolean checkManagementPermission() {
+
+        if (!canManagePayments) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "You do not have permission to manage payments."
+            );
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean checkDeletePermission() {
+
+        if (!canDeletePayments) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only administrators can delete payments."
+            );
+            return false;
+        }
+
+        return true;
+    }
+
+    // FORM FIELD DESIGN
+    private void addField(
+            JPanel panel,
+            GridBagConstraints gbc,
+            String label,
+            JComponent field,
+            int row) {
 
         gbc.gridx = 0;
         gbc.gridy = row;
@@ -198,6 +284,7 @@ public class PaymentView extends JFrame {
         panel.add(field, gbc);
     }
 
+    // BUTTON DESIGN
     private JButton createButton(String text, Color color) {
 
         JButton button = new JButton(text);
@@ -211,7 +298,7 @@ public class PaymentView extends JFrame {
         return button;
     }
 
-    // Bill dropdown option
+    // BILL DROPDOWN OPTION
     private static class BillOption {
 
         int billId;
@@ -228,6 +315,7 @@ public class PaymentView extends JFrame {
         }
     }
 
+    // LOAD BILLS
     private void loadBills() {
 
         billCombo.removeAllItems();
@@ -244,6 +332,7 @@ public class PaymentView extends JFrame {
         }
     }
 
+    // LOAD PAYMENTS
     private void loadPayments() {
 
         tableModel.setRowCount(0);
@@ -262,7 +351,12 @@ public class PaymentView extends JFrame {
         }
     }
 
+    // ADD PAYMENT
     private void addPayment() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         try {
 
@@ -270,14 +364,18 @@ public class PaymentView extends JFrame {
                     (BillOption) billCombo.getSelectedItem();
 
             if (selectedBill == null) {
-                JOptionPane.showMessageDialog(this,
-                        "Please select a bill.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Please select a bill."
+                );
                 return;
             }
 
             if (amountField.getText().trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                        "Please enter the amount paid.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Please enter the amount paid."
+                );
                 return;
             }
 
@@ -285,8 +383,10 @@ public class PaymentView extends JFrame {
                     new BigDecimal(amountField.getText().trim());
 
             if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                JOptionPane.showMessageDialog(this,
-                        "Amount must be greater than zero.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Amount must be greater than zero."
+                );
                 return;
             }
 
@@ -298,30 +398,43 @@ public class PaymentView extends JFrame {
 
             if (paymentDAO.addPayment(payment)) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Payment added successfully!");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Payment added successfully!"
+                );
 
                 loadPayments();
                 clearFields();
 
             } else {
 
-                JOptionPane.showMessageDialog(this,
-                        "Failed to add payment. Check the console for errors.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to add payment. Check the console for errors."
+                );
             }
 
         } catch (NumberFormatException e) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please enter a valid amount.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid amount."
+            );
         }
     }
 
+    // UPDATE PAYMENT
     private void updatePayment() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         if (selectedPaymentId == -1) {
-            JOptionPane.showMessageDialog(this,
-                    "Please select a payment to update.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a payment to update."
+            );
             return;
         }
 
@@ -331,8 +444,18 @@ public class PaymentView extends JFrame {
                     (BillOption) billCombo.getSelectedItem();
 
             if (selectedBill == null) {
-                JOptionPane.showMessageDialog(this,
-                        "Please select a bill.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Please select a bill."
+                );
+                return;
+            }
+
+            if (amountField.getText().trim().isEmpty()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Please enter the amount paid."
+                );
                 return;
             }
 
@@ -340,8 +463,10 @@ public class PaymentView extends JFrame {
                     new BigDecimal(amountField.getText().trim());
 
             if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                JOptionPane.showMessageDialog(this,
-                        "Amount must be greater than zero.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Amount must be greater than zero."
+                );
                 return;
             }
 
@@ -355,30 +480,43 @@ public class PaymentView extends JFrame {
 
             if (paymentDAO.updatePayment(payment)) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Payment updated successfully!");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Payment updated successfully!"
+                );
 
                 loadPayments();
                 clearFields();
 
             } else {
 
-                JOptionPane.showMessageDialog(this,
-                        "Failed to update payment.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to update payment."
+                );
             }
 
         } catch (NumberFormatException e) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please enter a valid amount.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid amount."
+            );
         }
     }
 
+    // DELETE PAYMENT
     private void deletePayment() {
 
+        if (!checkDeletePermission()) {
+            return;
+        }
+
         if (selectedPaymentId == -1) {
-            JOptionPane.showMessageDialog(this,
-                    "Please select a payment to delete.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a payment to delete."
+            );
             return;
         }
 
@@ -393,37 +531,50 @@ public class PaymentView extends JFrame {
 
             if (paymentDAO.deletePayment(selectedPaymentId)) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Payment deleted successfully!");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Payment deleted successfully!"
+                );
 
                 loadPayments();
                 clearFields();
 
             } else {
 
-                JOptionPane.showMessageDialog(this,
-                        "Failed to delete payment.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to delete payment."
+                );
             }
         }
     }
 
+    // SELECT PAYMENT
     private void selectPayment() {
 
         int row = paymentTable.getSelectedRow();
 
         if (row >= 0) {
 
-            selectedPaymentId =
-                    Integer.parseInt(tableModel.getValueAt(row, 0).toString());
+            selectedPaymentId = Integer.parseInt(
+                    tableModel.getValueAt(row, 0).toString()
+            );
 
-            int billId =
-                    Integer.parseInt(tableModel.getValueAt(row, 1).toString());
+            if (!canManagePayments) {
+                return;
+            }
+
+            int billId = Integer.parseInt(
+                    tableModel.getValueAt(row, 1).toString()
+            );
 
             amountField.setText(
-                    tableModel.getValueAt(row, 2).toString());
+                    tableModel.getValueAt(row, 2).toString()
+            );
 
             methodCombo.setSelectedItem(
-                    tableModel.getValueAt(row, 3).toString());
+                    tableModel.getValueAt(row, 3).toString()
+            );
 
             for (int i = 0; i < billCombo.getItemCount(); i++) {
 
@@ -437,6 +588,7 @@ public class PaymentView extends JFrame {
         }
     }
 
+    // SEARCH PAYMENTS
     private void searchPayments() {
 
         String keyword = searchField.getText().trim();
@@ -458,7 +610,12 @@ public class PaymentView extends JFrame {
         }
     }
 
+    // CLEAR FIELDS
     private void clearFields() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         selectedPaymentId = -1;
 
@@ -469,10 +626,12 @@ public class PaymentView extends JFrame {
         paymentTable.clearSelection();
     }
 
+    // MAIN METHOD
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-            new PaymentView().setVisible(true);
+            PaymentView view = new PaymentView("Admin");
+            view.setVisible(true);
         });
     }
 }

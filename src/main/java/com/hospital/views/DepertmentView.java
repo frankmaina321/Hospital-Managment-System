@@ -16,9 +16,15 @@ public class DepertmentView extends JFrame {
     private DefaultTableModel tableModel;
     private JTextField searchField;
 
+    private JButton addButton;
+    private JButton editButton;
+    private JButton deleteButton;
+
     private final DepertmentDAO depertmentDAO = new DepertmentDAO();
 
-    // Colour theme (same as Doctors Management)
+    private final String role;
+    private final boolean canManageDepartments;
+
     private final Color NAVY = new Color(25, 42, 86);
     private final Color DARK_NAVY = new Color(17, 29, 61);
     private final Color LIGHT_BACKGROUND = new Color(242, 245, 250);
@@ -27,7 +33,30 @@ public class DepertmentView extends JFrame {
     private final Color RED = new Color(190, 55, 55);
     private final Color GREY = new Color(105, 115, 130);
 
-    public DepertmentView() {
+    public DepertmentView(String role) {
+
+    this.role = role == null ? "" : role.trim();
+
+    // Pass authenticated user's role to DepertmentDAO
+    depertmentDAO.setRole(this.role);
+
+    this.canManageDepartments =
+            this.role.equalsIgnoreCase("Admin");
+
+        if (role == null ||
+                (!role.equalsIgnoreCase("Admin")
+                && !role.equalsIgnoreCase("Receptionist"))) {
+
+            JOptionPane.showMessageDialog(
+                    null,
+                    "You do not have permission to access Departments.",
+                    "Access Denied",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            dispose();
+            return;
+        }
 
         setTitle("Hospital Management System - Departments");
         setSize(1000, 600);
@@ -38,7 +67,6 @@ public class DepertmentView extends JFrame {
         loadDepertments();
     }
 
-    // Style buttons
     private void styleButton(JButton button, Color background) {
 
         button.setBackground(background);
@@ -55,17 +83,20 @@ public class DepertmentView extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
         mainPanel.setBackground(LIGHT_BACKGROUND);
         mainPanel.setBorder(BorderFactory.createEmptyBorder(
-                15, 15, 15, 15));
+                15, 15, 15, 15
+        ));
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(DARK_NAVY);
         headerPanel.setBorder(BorderFactory.createEmptyBorder(
-                20, 15, 20, 15));
+                20, 15, 20, 15
+        ));
 
         JLabel heading = new JLabel(
                 "DEPARTMENTS MANAGEMENT",
-                SwingConstants.CENTER);
+                SwingConstants.CENTER
+        );
 
         heading.setFont(new Font("Arial", Font.BOLD, 26));
         heading.setForeground(Color.WHITE);
@@ -79,7 +110,10 @@ public class DepertmentView extends JFrame {
         centerPanel.setBackground(LIGHT_BACKGROUND);
 
         // Search panel
-        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        JPanel searchPanel = new JPanel(
+                new FlowLayout(FlowLayout.CENTER)
+        );
+
         searchPanel.setBackground(LIGHT_BACKGROUND);
 
         JLabel searchLabel = new JLabel("Search Department:");
@@ -110,6 +144,7 @@ public class DepertmentView extends JFrame {
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
+
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -120,17 +155,19 @@ public class DepertmentView extends JFrame {
 
         depertmentTable.setRowHeight(28);
         depertmentTable.setFont(new Font("Arial", Font.PLAIN, 13));
+
         depertmentTable.setSelectionMode(
-                ListSelectionModel.SINGLE_SELECTION);
+                ListSelectionModel.SINGLE_SELECTION
+        );
 
         depertmentTable.setBackground(Color.WHITE);
         depertmentTable.setForeground(Color.BLACK);
         depertmentTable.setSelectionBackground(
-                new Color(210, 225, 245));
+                new Color(210, 225, 245)
+        );
         depertmentTable.setSelectionForeground(Color.BLACK);
         depertmentTable.setGridColor(new Color(215, 220, 230));
 
-        // Table header styling
         JTableHeader tableHeader = depertmentTable.getTableHeader();
 
         tableHeader.setBackground(NAVY);
@@ -147,13 +184,15 @@ public class DepertmentView extends JFrame {
 
         // Bottom buttons
         JPanel buttonPanel = new JPanel(
-                new FlowLayout(FlowLayout.CENTER, 12, 10));
+                new FlowLayout(FlowLayout.CENTER, 12, 10)
+        );
 
         buttonPanel.setBackground(LIGHT_BACKGROUND);
 
-        JButton addButton = new JButton("Add Department");
-        JButton editButton = new JButton("Edit Selected");
-        JButton deleteButton = new JButton("Delete Selected");
+        addButton = new JButton("Add Department");
+        editButton = new JButton("Edit Selected");
+        deleteButton = new JButton("Delete Selected");
+
         JButton refreshButton = new JButton("Refresh");
         JButton closeButton = new JButton("Close");
 
@@ -163,6 +202,11 @@ public class DepertmentView extends JFrame {
         styleButton(refreshButton, NAVY);
         styleButton(closeButton, GREY);
 
+        // Only Admin can manage departments
+        addButton.setEnabled(canManageDepartments);
+        editButton.setEnabled(canManageDepartments);
+        deleteButton.setEnabled(canManageDepartments);
+
         buttonPanel.add(addButton);
         buttonPanel.add(editButton);
         buttonPanel.add(deleteButton);
@@ -171,7 +215,7 @@ public class DepertmentView extends JFrame {
 
         mainPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // Button actions - unchanged
+        // Button actions
         addButton.addActionListener(e -> addDepertment());
 
         editButton.addActionListener(e -> editDepertment());
@@ -197,6 +241,23 @@ public class DepertmentView extends JFrame {
         add(mainPanel);
     }
 
+    private boolean checkManagementPermission() {
+
+        if (!canManageDepartments) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only Admin users can add, edit or delete departments.",
+                    "Permission Denied",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
     // Display all departments
     private void loadDepertments() {
 
@@ -206,6 +267,7 @@ public class DepertmentView extends JFrame {
                 depertmentDAO.getAllDepertments();
 
         for (Depertment depertment : depertments) {
+
             tableModel.addRow(new Object[]{
                 depertment.getDepertmentId(),
                 depertment.getDepertmentName(),
@@ -216,6 +278,10 @@ public class DepertmentView extends JFrame {
 
     // Add department
     private void addDepertment() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         JTextField nameField = new JTextField(20);
         JTextArea descriptionArea = new JTextArea(4, 20);
@@ -245,14 +311,22 @@ public class DepertmentView extends JFrame {
             String description = descriptionArea.getText().trim();
 
             if (name.isEmpty()) {
+
                 JOptionPane.showMessageDialog(
-                        this, "Department name is required!");
+                        this,
+                        "Department name is required!"
+                );
+
                 return;
             }
 
             if (name.length() > 100 || description.length() > 255) {
+
                 JOptionPane.showMessageDialog(
-                        this, "Please check the maximum field lengths.");
+                        this,
+                        "Please check the maximum field lengths."
+                );
+
                 return;
             }
 
@@ -262,13 +336,18 @@ public class DepertmentView extends JFrame {
             if (depertmentDAO.addDepertment(depertment)) {
 
                 JOptionPane.showMessageDialog(
-                        this, "Department added successfully!");
+                        this,
+                        "Department added successfully!"
+                );
 
                 loadDepertments();
 
             } else {
+
                 JOptionPane.showMessageDialog(
-                        this, "Failed to add department. Check the error output.");
+                        this,
+                        "Failed to add department. Check the error output."
+                );
             }
         }
     }
@@ -276,16 +355,25 @@ public class DepertmentView extends JFrame {
     // Edit selected department
     private void editDepertment() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         int selectedRow = depertmentTable.getSelectedRow();
 
         if (selectedRow == -1) {
+
             JOptionPane.showMessageDialog(
-                    this, "Please select a department to edit.");
+                    this,
+                    "Please select a department to edit."
+            );
+
             return;
         }
 
         int depertmentId = Integer.parseInt(
-                tableModel.getValueAt(selectedRow, 0).toString());
+                tableModel.getValueAt(selectedRow, 0).toString()
+        );
 
         String currentName =
                 tableModel.getValueAt(selectedRow, 1).toString();
@@ -297,6 +385,7 @@ public class DepertmentView extends JFrame {
                 ? "" : descriptionValue.toString();
 
         JTextField nameField = new JTextField(currentName, 20);
+
         JTextArea descriptionArea =
                 new JTextArea(currentDescription, 4, 20);
 
@@ -325,30 +414,46 @@ public class DepertmentView extends JFrame {
             String description = descriptionArea.getText().trim();
 
             if (name.isEmpty()) {
+
                 JOptionPane.showMessageDialog(
-                        this, "Department name is required!");
+                        this,
+                        "Department name is required!"
+                );
+
                 return;
             }
 
             if (name.length() > 100 || description.length() > 255) {
+
                 JOptionPane.showMessageDialog(
-                        this, "Please check the maximum field lengths.");
+                        this,
+                        "Please check the maximum field lengths."
+                );
+
                 return;
             }
 
             Depertment depertment = new Depertment(
-                    depertmentId, name, description);
+                    depertmentId,
+                    name,
+                    description
+            );
 
             if (depertmentDAO.updateDepertment(depertment)) {
 
                 JOptionPane.showMessageDialog(
-                        this, "Department updated successfully!");
+                        this,
+                        "Department updated successfully!"
+                );
 
                 loadDepertments();
 
             } else {
+
                 JOptionPane.showMessageDialog(
-                        this, "Department update failed.");
+                        this,
+                        "Department update failed."
+                );
             }
         }
     }
@@ -356,16 +461,25 @@ public class DepertmentView extends JFrame {
     // Delete selected department
     private void deleteDepertment() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         int selectedRow = depertmentTable.getSelectedRow();
 
         if (selectedRow == -1) {
+
             JOptionPane.showMessageDialog(
-                    this, "Please select a department to delete.");
+                    this,
+                    "Please select a department to delete."
+            );
+
             return;
         }
 
         int depertmentId = Integer.parseInt(
-                tableModel.getValueAt(selectedRow, 0).toString());
+                tableModel.getValueAt(selectedRow, 0).toString()
+        );
 
         String depertmentName =
                 tableModel.getValueAt(selectedRow, 1).toString();
@@ -383,15 +497,19 @@ public class DepertmentView extends JFrame {
             if (depertmentDAO.deleteDepertment(depertmentId)) {
 
                 JOptionPane.showMessageDialog(
-                        this, "Department deleted successfully!");
+                        this,
+                        "Department deleted successfully!"
+                );
 
                 loadDepertments();
 
             } else {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "Department deletion failed. "
-                        + "It may be linked to existing doctors or other records.");
+                        + "It may be linked to existing doctors or other records."
+                );
             }
         }
     }
@@ -412,6 +530,7 @@ public class DepertmentView extends JFrame {
                 depertmentDAO.searchDepertments(keyword);
 
         for (Depertment depertment : depertments) {
+
             tableModel.addRow(new Object[]{
                 depertment.getDepertmentId(),
                 depertment.getDepertmentName(),
@@ -424,7 +543,7 @@ public class DepertmentView extends JFrame {
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-            new DepertmentView().setVisible(true);
+            new DepertmentView("Admin").setVisible(true);
         });
     }
 }

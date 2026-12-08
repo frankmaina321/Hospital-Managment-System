@@ -16,6 +16,8 @@ import java.time.format.DateTimeParseException;
 public class PatientView extends JFrame {
 
     private final PatientDAO patientDAO = new PatientDAO();
+    private final String role;
+    private final boolean canManagePatients;
 
     private JTextField txtFirstName;
     private JTextField txtLastName;
@@ -30,6 +32,10 @@ public class PatientView extends JFrame {
     private JTable patientTable;
     private DefaultTableModel tableModel;
 
+    private JButton btnAdd;
+    private JButton btnUpdate;
+    private JButton btnDelete;
+
     private int selectedPatientId = -1;
 
     private final Color NAVY = new Color(25, 42, 86);
@@ -39,7 +45,28 @@ public class PatientView extends JFrame {
     private final Color ORANGE = new Color(230, 126, 34);
     private final Color LIGHT = new Color(245, 247, 250);
 
-    public PatientView() {
+    public PatientView(String role) {
+
+        this.role = role == null ? "" : role.trim();
+
+
+        this.canManagePatients =
+                this.role.equalsIgnoreCase("Admin")
+                || this.role.equalsIgnoreCase("Receptionist");
+
+        if (!canManagePatients
+                && !this.role.equalsIgnoreCase("Doctor")) {
+
+            JOptionPane.showMessageDialog(
+                    null,
+                    "You are not authorized to access Patient Management.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            dispose();
+            return;
+        }
 
         setTitle("Hospital Management System - Patient Management");
         setSize(1150, 750);
@@ -64,7 +91,9 @@ public class PatientView extends JFrame {
         title.setForeground(Color.WHITE);
         title.setFont(new Font("Segoe UI", Font.BOLD, 25));
 
-        JLabel subtitle = new JLabel("Register, update, search and manage patients");
+        JLabel subtitle = new JLabel(
+                "Register, update, search and manage patients | Role: " + role
+        );
         subtitle.setForeground(new Color(220, 225, 235));
         subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 13));
 
@@ -111,9 +140,11 @@ public class PatientView extends JFrame {
         txtFirstName = createTextField();
         txtLastName = createTextField();
         txtDateOfBirth = createTextField();
+
         cmbGender = new JComboBox<>(
                 new String[]{"Select Gender", "Male", "Female", "Other"}
         );
+
         txtPhone = createTextField();
         txtEmail = createTextField();
         txtAddress = createTextField();
@@ -135,17 +166,28 @@ public class PatientView extends JFrame {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
         buttons.setBackground(Color.WHITE);
 
-        JButton btnAdd = createButton("Add Patient", GREEN);
-        JButton btnUpdate = createButton("Update Patient", BLUE);
-        JButton btnDelete = createButton("Delete Patient", RED);
+        btnAdd = createButton("Add Patient", GREEN);
+        btnUpdate = createButton("Update Patient", BLUE);
+        btnDelete = createButton("Delete Patient", RED);
+
         JButton btnClear = createButton("Clear Form", ORANGE);
         JButton btnRefresh = createButton("Refresh", NAVY);
 
         btnAdd.addActionListener(e -> addPatient());
         btnUpdate.addActionListener(e -> updatePatient());
         btnDelete.addActionListener(e -> deletePatient());
+
         btnClear.addActionListener(e -> clearForm());
         btnRefresh.addActionListener(e -> loadPatients());
+
+        if (!canManagePatients) {
+
+            btnAdd.setEnabled(false);
+            btnUpdate.setEnabled(false);
+            btnDelete.setEnabled(false);
+
+            setFormEditable(false);
+        }
 
         buttons.add(btnAdd);
         buttons.add(btnUpdate);
@@ -184,6 +226,7 @@ public class PatientView extends JFrame {
         txtSearch.setPreferredSize(new Dimension(220, 32));
 
         JButton btnClearSearch = createButton("Clear Search", ORANGE);
+
         btnClearSearch.addActionListener(e -> {
             txtSearch.setText("");
             loadPatients();
@@ -214,11 +257,14 @@ public class PatientView extends JFrame {
         patientTable = new JTable(tableModel);
         patientTable.setRowHeight(28);
         patientTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+
         patientTable.getTableHeader().setFont(
                 new Font("Segoe UI", Font.BOLD, 12)
         );
+
         patientTable.getTableHeader().setBackground(NAVY);
         patientTable.getTableHeader().setForeground(Color.WHITE);
+
         patientTable.setSelectionBackground(new Color(214, 234, 248));
         patientTable.setSelectionForeground(Color.BLACK);
         patientTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -226,7 +272,9 @@ public class PatientView extends JFrame {
         int[] widths = {75, 110, 110, 110, 80, 110, 160, 170, 150};
 
         for (int i = 0; i < widths.length; i++) {
-            patientTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+            patientTable.getColumnModel()
+                    .getColumn(i)
+                    .setPreferredWidth(widths[i]);
         }
 
         patientTable.getSelectionModel().addListSelectionListener(e -> {
@@ -239,6 +287,7 @@ public class PatientView extends JFrame {
         panel.add(scrollPane, BorderLayout.CENTER);
 
         txtSearch.getDocument().addDocumentListener(new DocumentListener() {
+
             public void insertUpdate(DocumentEvent e) {
                 searchPatients();
             }
@@ -260,6 +309,7 @@ public class PatientView extends JFrame {
         JTextField field = new JTextField();
         field.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         field.setPreferredSize(new Dimension(150, 32));
+
         field.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(200, 205, 215)),
                 new EmptyBorder(5, 8, 5, 8)
@@ -269,12 +319,17 @@ public class PatientView extends JFrame {
     }
 
     private void styleComboBox(JComboBox<String> combo) {
+
         combo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         combo.setBackground(Color.WHITE);
         combo.setPreferredSize(new Dimension(150, 32));
     }
 
-    private void addField(JPanel panel, String label, JComponent field) {
+    private void addField(
+            JPanel panel,
+            String label,
+            JComponent field
+    ) {
 
         JPanel fieldPanel = new JPanel(new BorderLayout(3, 5));
         fieldPanel.setBackground(Color.WHITE);
@@ -292,6 +347,7 @@ public class PatientView extends JFrame {
     private JButton createButton(String text, Color color) {
 
         JButton button = new JButton(text);
+
         button.setFont(new Font("Segoe UI", Font.BOLD, 12));
         button.setForeground(Color.WHITE);
         button.setBackground(color);
@@ -303,12 +359,41 @@ public class PatientView extends JFrame {
         return button;
     }
 
+    private void setFormEditable(boolean editable) {
+
+        txtFirstName.setEditable(editable);
+        txtLastName.setEditable(editable);
+        txtDateOfBirth.setEditable(editable);
+        cmbGender.setEnabled(editable);
+        txtPhone.setEditable(editable);
+        txtEmail.setEditable(editable);
+        txtAddress.setEditable(editable);
+        txtEmergencyContact.setEditable(editable);
+    }
+
+    private boolean checkManagementPermission() {
+
+        if (!canManagePatients) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Your role does not have permission to modify patient records.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
     private Patient getPatientFromForm() {
 
         String firstName = txtFirstName.getText().trim();
         String lastName = txtLastName.getText().trim();
         String dobText = txtDateOfBirth.getText().trim();
         String gender = (String) cmbGender.getSelectedItem();
+
         String phone = txtPhone.getText().trim();
         String email = txtEmail.getText().trim();
         String address = txtAddress.getText().trim();
@@ -316,22 +401,26 @@ public class PatientView extends JFrame {
 
         if (firstName.isEmpty() || lastName.isEmpty()
                 || dobText.isEmpty()) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please enter the first name, last name and date of birth.",
                     "Missing Information",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return null;
         }
 
         if (gender == null || gender.equals("Select Gender")) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please select the patient's gender.",
                     "Missing Information",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return null;
         }
 
@@ -339,7 +428,9 @@ public class PatientView extends JFrame {
 
         try {
             dob = LocalDate.parse(dobText);
+
         } catch (DateTimeParseException ex) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Enter the date of birth in YYYY-MM-DD format.\n"
@@ -347,6 +438,7 @@ public class PatientView extends JFrame {
                     "Invalid Date",
                     JOptionPane.ERROR_MESSAGE
             );
+
             return null;
         }
 
@@ -358,6 +450,10 @@ public class PatientView extends JFrame {
 
     private void addPatient() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         Patient patient = getPatientFromForm();
 
         if (patient == null) {
@@ -365,6 +461,7 @@ public class PatientView extends JFrame {
         }
 
         if (patientDAO.addPatient(patient)) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Patient registered successfully!",
@@ -376,6 +473,7 @@ public class PatientView extends JFrame {
             loadPatients();
 
         } else {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Patient registration failed. Check the NetBeans output "
@@ -388,13 +486,19 @@ public class PatientView extends JFrame {
 
     private void updatePatient() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         if (selectedPatientId == -1) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please select a patient from the table first.",
                     "No Patient Selected",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return;
         }
 
@@ -407,6 +511,7 @@ public class PatientView extends JFrame {
         patient.setPatientId(selectedPatientId);
 
         if (patientDAO.updatePatient(patient)) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Patient updated successfully!",
@@ -418,6 +523,7 @@ public class PatientView extends JFrame {
             loadPatients();
 
         } else {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Patient update failed. Check the NetBeans output.",
@@ -429,13 +535,19 @@ public class PatientView extends JFrame {
 
     private void deletePatient() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         if (selectedPatientId == -1) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please select a patient from the table first.",
                     "No Patient Selected",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return;
         }
 
@@ -449,6 +561,7 @@ public class PatientView extends JFrame {
         if (confirm == JOptionPane.YES_OPTION) {
 
             if (patientDAO.deletePatient(selectedPatientId)) {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "Patient deleted successfully!",
@@ -460,6 +573,7 @@ public class PatientView extends JFrame {
                 loadPatients();
 
             } else {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "Patient deletion failed. The patient may have "
@@ -536,6 +650,7 @@ public class PatientView extends JFrame {
     private String valueAt(int row, int column) {
 
         Object value = tableModel.getValueAt(row, column);
+
         return value == null ? "" : value.toString();
     }
 
@@ -558,7 +673,7 @@ public class PatientView extends JFrame {
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-            new PatientView().setVisible(true);
+            new PatientView("Admin").setVisible(true);
         });
     }
 }

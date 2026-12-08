@@ -16,9 +16,19 @@ import java.util.List;
 
 public class PrescriptionItemView extends JFrame {
 
-    private final PrescriptionItemDAO itemDAO = new PrescriptionItemDAO();
-    private final PrescriptionDAO prescriptionDAO = new PrescriptionDAO();
-    private final MedicineDAO medicineDAO = new MedicineDAO();
+    private final PrescriptionItemDAO itemDAO =
+            new PrescriptionItemDAO();
+
+    private final PrescriptionDAO prescriptionDAO =
+            new PrescriptionDAO();
+
+    private final MedicineDAO medicineDAO =
+            new MedicineDAO();
+
+    private final String role;
+
+    private final boolean canManageItems;
+    private final boolean canDeleteItems;
 
     private JComboBox<IdNameChoice> prescriptionCombo;
     private JComboBox<IdNameChoice> medicineCombo;
@@ -31,6 +41,11 @@ public class PrescriptionItemView extends JFrame {
     private JTable itemTable;
     private DefaultTableModel tableModel;
 
+    private JButton addButton;
+    private JButton updateButton;
+    private JButton deleteButton;
+    private JButton clearButton;
+
     private int selectedItemId = -1;
 
     // Colours
@@ -41,15 +56,63 @@ public class PrescriptionItemView extends JFrame {
     private final Color ORANGE = new Color(230, 126, 34);
     private final Color GREY = new Color(236, 240, 241);
 
-    public PrescriptionItemView() {
+    // ==========================================
+// CONSTRUCTOR
+// ==========================================
 
-        setTitle("Prescription Items Management");
-        setSize(1100, 700);
-        setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+public PrescriptionItemView(String role) {
 
-        setLayout(new BorderLayout(10, 10));
-        getContentPane().setBackground(GREY);
+    this.role = role == null ? "" : role.trim();
+
+    // Pass authenticated user's role to all DAOs
+    itemDAO.setRole(this.role);
+    prescriptionDAO.setRole(this.role);
+    medicineDAO.setRole(this.role);
+
+    boolean authorized =
+            this.role.equalsIgnoreCase("Admin")
+            || this.role.equalsIgnoreCase("Doctor")
+            || this.role.equalsIgnoreCase("Pharmacist");
+
+    this.canManageItems = authorized;
+
+    this.canDeleteItems =
+            authorized && this.role.equalsIgnoreCase("Admin");
+
+    if (!authorized) {
+
+        JOptionPane.showMessageDialog(
+                null,
+                "You do not have permission to access Prescription Items.",
+                "Access Denied",
+                JOptionPane.ERROR_MESSAGE
+        );
+
+        dispose();
+        return;
+    }
+
+    setTitle("Prescription Items Management");
+    setSize(1100, 700);
+    setLocationRelativeTo(null);
+    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+
+    setLayout(new BorderLayout(10, 10));
+    getContentPane().setBackground(GREY);
+
+    initializeComponents();
+
+    loadDropdowns();
+    loadItems();
+
+    applyRolePermissions();
+}
+
+    // ==========================================
+    // INITIALIZE COMPONENTS
+    // ==========================================
+
+    private void initializeComponents() {
 
         // HEADER
         JPanel header = new JPanel();
@@ -66,11 +129,14 @@ public class PrescriptionItemView extends JFrame {
         // MAIN PANEL
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
         mainPanel.setBackground(GREY);
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        mainPanel.setBorder(
+                BorderFactory.createEmptyBorder(15, 15, 15, 15)
+        );
 
         // FORM PANEL
         JPanel formPanel = new JPanel(new GridLayout(5, 2, 10, 10));
         formPanel.setBackground(Color.WHITE);
+
         formPanel.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(NAVY),
                 "Prescription Item Details"
@@ -99,13 +165,17 @@ public class PrescriptionItemView extends JFrame {
         formPanel.add(durationField);
 
         // BUTTON PANEL
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 10));
+        JPanel buttonPanel = new JPanel(
+                new FlowLayout(FlowLayout.CENTER, 12, 10)
+        );
+
         buttonPanel.setBackground(GREY);
 
-        JButton addButton = createButton("Add", GREEN);
-        JButton updateButton = createButton("Update", BLUE);
-        JButton deleteButton = createButton("Delete", RED);
-        JButton clearButton = createButton("Clear", ORANGE);
+        addButton = createButton("Add", GREEN);
+        updateButton = createButton("Update", BLUE);
+        deleteButton = createButton("Delete", RED);
+        clearButton = createButton("Clear", ORANGE);
+
         JButton refreshButton = createButton("Refresh", NAVY);
         JButton closeButton = createButton("Close", Color.GRAY);
 
@@ -118,16 +188,21 @@ public class PrescriptionItemView extends JFrame {
 
         JPanel topPanel = new JPanel(new BorderLayout(5, 5));
         topPanel.setBackground(GREY);
+
         topPanel.add(formPanel, BorderLayout.CENTER);
         topPanel.add(buttonPanel, BorderLayout.SOUTH);
 
         mainPanel.add(topPanel, BorderLayout.NORTH);
 
         // SEARCH PANEL
-        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel searchPanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT)
+        );
+
         searchPanel.setBackground(GREY);
 
         searchField = new JTextField(25);
+
         JButton searchButton = createButton("Search", BLUE);
 
         searchPanel.add(new JLabel("Search:"));
@@ -146,6 +221,7 @@ public class PrescriptionItemView extends JFrame {
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
+
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -153,13 +229,16 @@ public class PrescriptionItemView extends JFrame {
         };
 
         itemTable = new JTable(tableModel);
+
         itemTable.setRowHeight(27);
+
         itemTable.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION
         );
 
         itemTable.getTableHeader().setBackground(NAVY);
         itemTable.getTableHeader().setForeground(Color.WHITE);
+
         itemTable.getTableHeader().setFont(
                 new Font("Arial", Font.BOLD, 13)
         );
@@ -168,6 +247,7 @@ public class PrescriptionItemView extends JFrame {
 
         JPanel tablePanel = new JPanel(new BorderLayout(5, 5));
         tablePanel.setBackground(GREY);
+
         tablePanel.add(searchPanel, BorderLayout.NORTH);
         tablePanel.add(scrollPane, BorderLayout.CENTER);
 
@@ -185,8 +265,9 @@ public class PrescriptionItemView extends JFrame {
         clearButton.addActionListener(e -> clearForm());
 
         refreshButton.addActionListener(e -> {
-            loadItems();
+            searchField.setText("");
             loadDropdowns();
+            loadItems();
             clearForm();
         });
 
@@ -197,19 +278,70 @@ public class PrescriptionItemView extends JFrame {
         searchField.addActionListener(e -> searchItems());
 
         itemTable.getSelectionModel().addListSelectionListener(e -> {
+
             if (!e.getValueIsAdjusting()) {
                 selectTableRow();
             }
         });
-
-        // LOAD DATA
-        loadDropdowns();
-        loadItems();
-
-        setVisible(true);
     }
 
+    // ==========================================
+    // ROLE PERMISSIONS
+    // ==========================================
+
+    private void applyRolePermissions() {
+
+        addButton.setEnabled(canManageItems);
+        updateButton.setEnabled(canManageItems);
+        deleteButton.setEnabled(canDeleteItems);
+        clearButton.setEnabled(canManageItems);
+
+        prescriptionCombo.setEnabled(canManageItems);
+        medicineCombo.setEnabled(canManageItems);
+
+        dosageField.setEnabled(canManageItems);
+        frequencyField.setEnabled(canManageItems);
+        durationField.setEnabled(canManageItems);
+    }
+
+    private boolean checkManagementPermission() {
+
+        if (!canManageItems) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "You do not have permission to manage prescription items.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean checkDeletePermission() {
+
+        if (!canDeleteItems) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only administrators can delete prescription items.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    // ==========================================
     // CREATE COLOURED BUTTONS
+    // ==========================================
+
     private JButton createButton(String text, Color color) {
 
         JButton button = new JButton(text);
@@ -219,11 +351,15 @@ public class PrescriptionItemView extends JFrame {
         button.setFont(new Font("Arial", Font.BOLD, 13));
         button.setFocusPainted(false);
         button.setPreferredSize(new Dimension(100, 35));
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
         return button;
     }
 
+    // ==========================================
     // LOAD PRESCRIPTION AND MEDICINE DROPDOWNS
+    // ==========================================
+
     private void loadDropdowns() {
 
         prescriptionCombo.removeAllItems();
@@ -240,7 +376,8 @@ public class PrescriptionItemView extends JFrame {
             ));
         }
 
-        List<Medicine> medicines = medicineDAO.getAllMedicines();
+        List<Medicine> medicines =
+                medicineDAO.getAllMedicines();
 
         for (Medicine medicine : medicines) {
 
@@ -251,7 +388,10 @@ public class PrescriptionItemView extends JFrame {
         }
     }
 
+    // ==========================================
     // LOAD ALL PRESCRIPTION ITEMS
+    // ==========================================
+
     private void loadItems() {
 
         tableModel.setRowCount(0);
@@ -261,7 +401,8 @@ public class PrescriptionItemView extends JFrame {
 
         for (PrescriptionItem item : items) {
 
-            String medicineName = getMedicineName(item.getMedicineId());
+            String medicineName =
+                    getMedicineName(item.getMedicineId());
 
             tableModel.addRow(new Object[]{
                 item.getItemId(),
@@ -275,10 +416,14 @@ public class PrescriptionItemView extends JFrame {
         }
     }
 
+    // ==========================================
     // GET MEDICINE NAME
+    // ==========================================
+
     private String getMedicineName(int medicineId) {
 
-        List<Medicine> medicines = medicineDAO.getAllMedicines();
+        List<Medicine> medicines =
+                medicineDAO.getAllMedicines();
 
         for (Medicine medicine : medicines) {
 
@@ -290,18 +435,29 @@ public class PrescriptionItemView extends JFrame {
         return "Unknown Medicine";
     }
 
+    // ==========================================
     // VALIDATE FORM
+    // ==========================================
+
     private boolean validateForm() {
 
         if (prescriptionCombo.getSelectedItem() == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Please select a prescription.");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a prescription."
+            );
+
             return false;
         }
 
         if (medicineCombo.getSelectedItem() == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Please select a medicine.");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a medicine."
+            );
+
             return false;
         }
 
@@ -309,8 +465,10 @@ public class PrescriptionItemView extends JFrame {
                 || frequencyField.getText().trim().isEmpty()
                 || durationField.getText().trim().isEmpty()) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please fill in all fields.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please fill in all fields."
+            );
 
             return false;
         }
@@ -318,7 +476,10 @@ public class PrescriptionItemView extends JFrame {
         return true;
     }
 
+    // ==========================================
     // CREATE PRESCRIPTION ITEM OBJECT
+    // ==========================================
+
     private PrescriptionItem getFormData() {
 
         IdNameChoice prescription =
@@ -336,8 +497,15 @@ public class PrescriptionItemView extends JFrame {
         );
     }
 
+    // ==========================================
     // ADD ITEM
+    // ==========================================
+
     private void addItem() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (!validateForm()) {
             return;
@@ -347,26 +515,39 @@ public class PrescriptionItemView extends JFrame {
 
         if (itemDAO.addPrescriptionItem(item)) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Prescription item added successfully!");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Prescription item added successfully!"
+            );
 
             loadItems();
             clearForm();
 
         } else {
 
-            JOptionPane.showMessageDialog(this,
-                    "Failed to add prescription item. Check the database and console.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Failed to add prescription item. Check the database and console."
+            );
         }
     }
 
+    // ==========================================
     // UPDATE ITEM
+    // ==========================================
+
     private void updateItem() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (selectedItemId == -1) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please select an item from the table.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select an item from the table."
+            );
 
             return;
         }
@@ -376,30 +557,44 @@ public class PrescriptionItemView extends JFrame {
         }
 
         PrescriptionItem item = getFormData();
+
         item.setItemId(selectedItemId);
 
         if (itemDAO.updatePrescriptionItem(item)) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Prescription item updated successfully!");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Prescription item updated successfully!"
+            );
 
             loadItems();
             clearForm();
 
         } else {
 
-            JOptionPane.showMessageDialog(this,
-                    "Failed to update prescription item.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Failed to update prescription item."
+            );
         }
     }
 
+    // ==========================================
     // DELETE ITEM
+    // ==========================================
+
     private void deleteItem() {
+
+        if (!checkDeletePermission()) {
+            return;
+        }
 
         if (selectedItemId == -1) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please select an item from the table.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select an item from the table."
+            );
 
             return;
         }
@@ -415,21 +610,28 @@ public class PrescriptionItemView extends JFrame {
 
             if (itemDAO.deletePrescriptionItem(selectedItemId)) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Prescription item deleted successfully!");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Prescription item deleted successfully!"
+                );
 
                 loadItems();
                 clearForm();
 
             } else {
 
-                JOptionPane.showMessageDialog(this,
-                        "Failed to delete prescription item.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to delete prescription item."
+                );
             }
         }
     }
 
+    // ==========================================
     // SEARCH ITEMS
+    // ==========================================
+
     private void searchItems() {
 
         String keyword = searchField.getText().trim();
@@ -453,7 +655,10 @@ public class PrescriptionItemView extends JFrame {
         }
     }
 
+    // ==========================================
     // SELECT TABLE ROW
+    // ==========================================
+
     private void selectTableRow() {
 
         int row = itemTable.getSelectedRow();
@@ -490,20 +695,28 @@ public class PrescriptionItemView extends JFrame {
         );
     }
 
+    // ==========================================
     // SELECT DROPDOWN ITEM BY ID
+    // ==========================================
+
     private void selectDropdownItem(
-            JComboBox<IdNameChoice> combo, int id) {
+            JComboBox<IdNameChoice> combo,
+            int id) {
 
         for (int i = 0; i < combo.getItemCount(); i++) {
 
             if (combo.getItemAt(i).getId() == id) {
+
                 combo.setSelectedIndex(i);
                 return;
             }
         }
     }
 
+    // ==========================================
     // CLEAR FORM
+    // ==========================================
+
     private void clearForm() {
 
         selectedItemId = -1;
@@ -523,7 +736,10 @@ public class PrescriptionItemView extends JFrame {
         itemTable.clearSelection();
     }
 
+    // ==========================================
     // DROPDOWN ITEM CLASS
+    // ==========================================
+
     private static class IdNameChoice {
 
         private final int id;
@@ -543,11 +759,18 @@ public class PrescriptionItemView extends JFrame {
             return name;
         }
     }
-    
-    public static void main(String[] args) {
-    SwingUtilities.invokeLater(() -> {
-        new PrescriptionItemView().setVisible(true);
-    });
-}
 
+    // ==========================================
+    // MAIN METHOD
+    // ==========================================
+
+    public static void main(String[] args) {
+
+        SwingUtilities.invokeLater(() -> {
+            PrescriptionItemView view =
+                    new PrescriptionItemView("Admin");
+
+            view.setVisible(true);
+        });
+    }
 }

@@ -2,198 +2,303 @@
 package com.hospital.views;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.util.function.Supplier;
 
 public class DashboardView extends JFrame {
 
     private final String username;
     private final String role;
+    private final int userId;
 
-    public DashboardView(String username, String role) {
+    private final Color NAVY = new Color(20, 40, 75);
+    private final Color BLUE = new Color(41, 128, 185);
+    private final Color LIGHT = new Color(240, 244, 248);
+    private final Color WHITE = Color.WHITE;
+    private final Color GREEN = new Color(39, 174, 96);
+    private final Color RED = new Color(192, 57, 43);
+
+    public DashboardView(String username, String role, int userId) {
 
         this.username = username;
         this.role = role;
+        this.userId = userId;
 
         setTitle("Hospital Management System - Dashboard");
         setSize(1100, 750);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout());
 
-        initializeComponents();
+        getContentPane().setBackground(LIGHT);
+
+        add(createHeader(), BorderLayout.NORTH);
+        add(createSidebar(), BorderLayout.WEST);
+        add(createDashboardContent(), BorderLayout.CENTER);
+        add(createFooter(), BorderLayout.SOUTH);
     }
 
-    private void initializeComponents() {
+    private JPanel createHeader() {
 
-        JPanel mainPanel = new JPanel(new BorderLayout());
-        mainPanel.setBackground(new Color(240, 244, 248));
-
-        // HEADER
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(20, 40, 75));
-        headerPanel.setBorder(
-            BorderFactory.createEmptyBorder(20, 25, 20, 25)
-        );
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(NAVY);
+        header.setBorder(new EmptyBorder(20, 25, 20, 25));
 
         JLabel title = new JLabel("HOSPITAL MANAGEMENT SYSTEM");
-        title.setFont(new Font("Arial", Font.BOLD, 25));
-        title.setForeground(Color.WHITE);
+        title.setForeground(WHITE);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 23));
 
         JLabel welcome = new JLabel(
-            "Welcome, " + username + " (" + role + ")"
+                "Welcome, " + username + " | Role: " + role
         );
-        welcome.setFont(new Font("Arial", Font.PLAIN, 15));
-        welcome.setForeground(Color.WHITE);
+        welcome.setForeground(WHITE);
+        welcome.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
-        headerPanel.add(title, BorderLayout.WEST);
-        headerPanel.add(welcome, BorderLayout.EAST);
+        header.add(title, BorderLayout.WEST);
+        header.add(welcome, BorderLayout.EAST);
 
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
+        return header;
+    }
 
-        // SIDEBAR
+    private JPanel createSidebar() {
+
         JPanel sidebar = new JPanel();
-        sidebar.setLayout(new GridLayout(0, 1, 5, 5));
-        sidebar.setBackground(new Color(30, 50, 85));
-        sidebar.setPreferredSize(new Dimension(230, 600));
-        sidebar.setBorder(
-            BorderFactory.createEmptyBorder(15, 10, 15, 10)
-        );
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBackground(NAVY);
+        sidebar.setPreferredSize(new Dimension(230, 0));
+        sidebar.setBorder(new EmptyBorder(20, 12, 20, 12));
 
-        JLabel menuTitle = new JLabel("  NAVIGATION MENU");
-        menuTitle.setForeground(Color.WHITE);
-        menuTitle.setFont(new Font("Arial", Font.BOLD, 15));
+        JLabel menuTitle = new JLabel("MAIN MENU");
+        menuTitle.setForeground(new Color(190, 205, 225));
+        menuTitle.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        menuTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         sidebar.add(menuTitle);
+        sidebar.add(Box.createVerticalStrut(20));
 
-        addMenuButton(sidebar, "Patients", () -> openView(new PatientView()));
-        addMenuButton(sidebar, "Doctors", () -> openView(new DoctorView()));
-        addMenuButton(sidebar, "Departments", () -> openView(new DepertmentView()));
-        addMenuButton(sidebar, "Appointments", () -> openView(new AppointmentView()));
-        addMenuButton(sidebar, "Medical Records", () -> openView(new MedicalRecordView()));
-        addMenuButton(sidebar, "Medicines", () -> openView(new MedicineView()));
-        addMenuButton(sidebar, "Prescriptions", () -> openView(new PrescriptionView()));
-        addMenuButton(sidebar, "Prescription Items", () -> openView(new PrescriptionItemView()));
-        addMenuButton(sidebar, "Billing", () -> openView(new BillView()));
-        addMenuButton(sidebar, "Payments", () -> openView(new PaymentView()));
+        addMenuButtonIfAllowed(sidebar, "Patients",
+                () -> new PatientView(role),
+                "Admin", "Receptionist", "Doctor");
 
-        if ("Admin".equalsIgnoreCase(role)) {
-            addMenuButton(sidebar, "User Management",
-                () -> openView(new UserView()));
-        }
+        addMenuButtonIfAllowed(sidebar, "Doctors",
+                () -> new DoctorView(role),
+                "Admin", "Receptionist", "Doctor");
 
-        JButton logoutButton = createButton(
-            "Logout", new Color(220, 53, 69)
-        );
+        addMenuButtonIfAllowed(sidebar, "Departments",
+                () -> new DepertmentView(role),
+                "Admin", "Receptionist");
 
+        addMenuButtonIfAllowed(sidebar, "Appointments",
+                () -> new AppointmentView(role),
+                "Admin", "Receptionist", "Doctor");
+
+        addMenuButtonIfAllowed(sidebar, "Medical Records",
+                () -> new MedicalRecordView(role),
+                "Admin", "Doctor");
+
+        addMenuButtonIfAllowed(sidebar, "Medicines",
+                () -> new MedicineView(role),
+                "Admin", "Pharmacist");
+
+        addMenuButtonIfAllowed(sidebar, "Prescriptions",
+                () -> new PrescriptionView(role),
+                "Admin", "Doctor", "Pharmacist");
+
+        addMenuButtonIfAllowed(sidebar, "Prescription Items",
+                () -> new PrescriptionItemView(role),
+                "Admin", "Doctor", "Pharmacist");
+
+        addMenuButtonIfAllowed(sidebar, "Billing",
+                () -> new BillView(role),
+                "Admin", "Receptionist", "Accountant");
+
+        addMenuButtonIfAllowed(sidebar, "Payments",
+                () -> new PaymentView(role),
+                "Admin", "Receptionist", "Accountant");
+
+        // USER MANAGEMENT
+        // Pass the logged-in user's ID to protect their account.
+        addMenuButtonIfAllowed(sidebar, "User Management",
+                () -> new UserView(role, userId),
+                "Admin");
+
+        sidebar.add(Box.createVerticalGlue());
+
+        JButton logoutButton = new JButton("Logout");
+        styleButton(logoutButton, RED);
+        logoutButton.setAlignmentX(Component.CENTER_ALIGNMENT);
         logoutButton.addActionListener(e -> logout());
 
         sidebar.add(logoutButton);
 
-        mainPanel.add(sidebar, BorderLayout.WEST);
+        return sidebar;
+    }
 
-        // MAIN CONTENT
-        JPanel contentPanel = new JPanel(new BorderLayout());
-        contentPanel.setBackground(new Color(240, 244, 248));
-        contentPanel.setBorder(
-            BorderFactory.createEmptyBorder(35, 35, 35, 35)
-        );
+    private JPanel createDashboardContent() {
 
-        JLabel welcomeTitle = new JLabel(
-            "Welcome to the Hospital Dashboard",
-            SwingConstants.CENTER
-        );
+        JPanel content = new JPanel(new BorderLayout());
+        content.setBackground(LIGHT);
+        content.setBorder(new EmptyBorder(35, 35, 35, 35));
 
-        welcomeTitle.setFont(new Font("Arial", Font.BOLD, 27));
-        welcomeTitle.setForeground(new Color(20, 40, 75));
+        JPanel welcomePanel = new JPanel();
+        welcomePanel.setLayout(new BoxLayout(welcomePanel, BoxLayout.Y_AXIS));
+        welcomePanel.setBackground(WHITE);
+        welcomePanel.setBorder(new EmptyBorder(30, 30, 30, 30));
+
+        JLabel heading = new JLabel("Dashboard Overview");
+        heading.setFont(new Font("Segoe UI", Font.BOLD, 27));
+        heading.setForeground(NAVY);
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel description = new JLabel(
-            "<html><center>"
-            + "Manage hospital operations from one central location."
-            + "<br><br>"
-            + "Select a module from the navigation menu to get started."
-            + "</center></html>",
-            SwingConstants.CENTER
+                "Manage hospital operations using the available modules."
+        );
+        description.setFont(new Font("Segoe UI", Font.PLAIN, 15));
+        description.setForeground(Color.DARK_GRAY);
+        description.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel userInfo = new JLabel(
+                "Logged in as: " + username + " (" + role + ")"
+        );
+        userInfo.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        userInfo.setForeground(BLUE);
+        userInfo.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        welcomePanel.add(heading);
+        welcomePanel.add(Box.createVerticalStrut(15));
+        welcomePanel.add(description);
+        welcomePanel.add(Box.createVerticalStrut(20));
+        welcomePanel.add(userInfo);
+
+        content.add(welcomePanel, BorderLayout.NORTH);
+
+        JPanel informationPanel = new JPanel(new GridLayout(1, 1));
+        informationPanel.setBackground(LIGHT);
+        informationPanel.setBorder(new EmptyBorder(25, 0, 0, 0));
+
+        JLabel information = new JLabel(
+                "<html><div style='text-align:center;'>"
+                + "<h2>Welcome to your workspace</h2>"
+                + "<p>Select a module from the left menu to continue.</p>"
+                + "</div></html>",
+                SwingConstants.CENTER
         );
 
-        description.setFont(new Font("Arial", Font.PLAIN, 17));
-        description.setForeground(new Color(80, 80, 80));
+        information.setFont(new Font("Segoe UI", Font.PLAIN, 17));
+        information.setForeground(NAVY);
+        information.setOpaque(true);
+        information.setBackground(WHITE);
 
-        JPanel centerPanel = new JPanel(new GridLayout(2, 1, 10, 10));
-        centerPanel.setBackground(new Color(240, 244, 248));
+        informationPanel.add(information);
+        content.add(informationPanel, BorderLayout.CENTER);
 
-        centerPanel.add(welcomeTitle);
-        centerPanel.add(description);
-
-        contentPanel.add(centerPanel, BorderLayout.CENTER);
-
-        mainPanel.add(contentPanel, BorderLayout.CENTER);
-
-        // FOOTER
-        JLabel footer = new JLabel(
-            "Hospital Management System | 2026",
-            SwingConstants.CENTER
-        );
-
-        footer.setOpaque(true);
-        footer.setBackground(new Color(20, 40, 75));
-        footer.setForeground(Color.WHITE);
-        footer.setBorder(
-            BorderFactory.createEmptyBorder(12, 10, 12, 10)
-        );
-
-        mainPanel.add(footer, BorderLayout.SOUTH);
-
-        setContentPane(mainPanel);
+        return content;
     }
 
-    private void addMenuButton(
-        JPanel panel, String text, Runnable action
-    ) {
+    private JPanel createFooter() {
 
-        JButton button = createButton(
-            text, new Color(55, 85, 125)
-        );
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setBackground(NAVY);
+        footer.setBorder(new EmptyBorder(12, 20, 12, 20));
 
-        button.addActionListener(e -> action.run());
+        JLabel copyright = new JLabel("Hospital Management System");
+        copyright.setForeground(WHITE);
+        copyright.setFont(new Font("Segoe UI", Font.PLAIN, 12));
 
-        panel.add(button);
+        JLabel status = new JLabel("System Active");
+        status.setForeground(GREEN);
+        status.setFont(new Font("Segoe UI", Font.BOLD, 12));
+
+        footer.add(copyright, BorderLayout.WEST);
+        footer.add(status, BorderLayout.EAST);
+
+        return footer;
     }
 
-    private JButton createButton(String text, Color color) {
+    private void addMenuButtonIfAllowed(
+            JPanel sidebar,
+            String buttonText,
+            Supplier<JFrame> viewSupplier,
+            String... allowedRoles) {
 
-        JButton button = new JButton(text);
+        if (!hasRole(allowedRoles)) {
+            return;
+        }
 
-        button.setBackground(color);
-        button.setForeground(Color.WHITE);
-        button.setFont(new Font("Arial", Font.BOLD, 13));
+        JButton button = new JButton(buttonText);
+        styleButton(button, BLUE);
+        button.setAlignmentX(Component.CENTER_ALIGNMENT);
+        button.addActionListener(e -> openView(viewSupplier));
+
+        sidebar.add(button);
+        sidebar.add(Box.createVerticalStrut(8));
+    }
+
+    private boolean hasRole(String... allowedRoles) {
+
+        if (role == null) {
+            return false;
+        }
+
+        for (String allowedRole : allowedRoles) {
+            if (role.equalsIgnoreCase(allowedRole)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void styleButton(JButton button, Color background) {
+
+        button.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        button.setForeground(WHITE);
+        button.setBackground(background);
         button.setFocusPainted(false);
-        button.setCursor(
-            new Cursor(Cursor.HAND_CURSOR)
-        );
-
-        return button;
+        button.setBorderPainted(false);
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        button.setMaximumSize(new Dimension(205, 40));
+        button.setPreferredSize(new Dimension(205, 40));
     }
 
-    private void openView(JFrame view) {
-        view.setLocationRelativeTo(this);
-        view.setVisible(true);
+    private void openView(Supplier<JFrame> viewSupplier) {
+
+        try {
+
+            JFrame view = viewSupplier.get();
+            view.setLocationRelativeTo(this);
+            view.setVisible(true);
+
+        } catch (Exception e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Could not open the selected module:\n" + e.getMessage(),
+                    "Module Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            e.printStackTrace();
+        }
     }
 
     private void logout() {
 
-        int confirm = JOptionPane.showConfirmDialog(
-            this,
-            "Are you sure you want to logout?",
-            "Confirm Logout",
-            JOptionPane.YES_NO_OPTION
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                "Are you sure you want to logout?",
+                "Confirm Logout",
+                JOptionPane.YES_NO_OPTION
         );
 
-        if (confirm == JOptionPane.YES_OPTION) {
+        if (choice == JOptionPane.YES_OPTION) {
+
             dispose();
 
-            SwingUtilities.invokeLater(() -> {
-                new LoginView().setVisible(true);
-            });
+            LoginView login = new LoginView();
+            login.setLocationRelativeTo(null);
+            login.setVisible(true);
         }
     }
 }
-

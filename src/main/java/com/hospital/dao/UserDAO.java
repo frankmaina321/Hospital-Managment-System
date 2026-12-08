@@ -1,5 +1,4 @@
 
-
 package com.hospital.dao;
 
 import com.hospital.database.DBConnection;
@@ -10,9 +9,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.security.spec.KeySpec;
+
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
@@ -21,35 +22,79 @@ import javax.crypto.spec.PBEKeySpec;
 
 public class UserDAO {
 
+    private static final int SALT_LENGTH = 16;
     private static final int ITERATIONS = 210000;
     private static final int KEY_LENGTH = 256;
-    private static final int SALT_LENGTH = 16;
 
     private final SecureRandom random = new SecureRandom();
 
-    // Generate a secure password hash
+    private String role = "";
+
+    // SET CURRENT USER ROLE
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // ONLY ADMIN CAN MANAGE USERS
+    private boolean canManageUsers() {
+        return role.equalsIgnoreCase("Admin");
+    }
+
+    // VALIDATE USER ROLES
+    private boolean isValidRole(String role) {
+
+        if (role == null) {
+            return false;
+        }
+
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Receptionist")
+                || role.equalsIgnoreCase("Doctor")
+                || role.equalsIgnoreCase("Pharmacist")
+                || role.equalsIgnoreCase("Accountant");
+    }
+
+    // GENERATE SECURE PASSWORD HASH
     private String hashPassword(char[] password) throws Exception {
+
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException(
+                    "Password cannot be empty."
+            );
+        }
 
         byte[] salt = new byte[SALT_LENGTH];
         random.nextBytes(salt);
 
-        KeySpec spec = new PBEKeySpec(
+        PBEKeySpec spec = new PBEKeySpec(
                 password, salt, ITERATIONS, KEY_LENGTH
         );
 
-        SecretKeyFactory factory =
-                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        try {
+            SecretKeyFactory factory =
+                    SecretKeyFactory.getInstance(
+                            "PBKDF2WithHmacSHA256"
+                    );
 
-        byte[] hash = factory.generateSecret(spec).getEncoded();
+            byte[] hash =
+                    factory.generateSecret(spec).getEncoded();
 
-        return ITERATIONS + ":"
-                + Base64.getEncoder().encodeToString(salt) + ":"
-                + Base64.getEncoder().encodeToString(hash);
+            return ITERATIONS + ":"
+                    + Base64.getEncoder().encodeToString(salt) + ":"
+                    + Base64.getEncoder().encodeToString(hash);
+
+        } finally {
+            spec.clearPassword();
+        }
     }
 
-    // Verify a password against its stored hash
-    private boolean verifyPassword(char[] password,
-                                   String storedHash) throws Exception {
+    // VERIFY PASSWORD
+    private boolean verifyPassword(
+            char[] password, String storedHash) throws Exception {
+
+        if (password == null || storedHash == null) {
+            return false;
+        }
 
         String[] parts = storedHash.split(":");
 
@@ -57,56 +102,86 @@ public class UserDAO {
             return false;
         }
 
-        int iterations = Integer.parseInt(parts[0]);
+        int iterations;
+
+        try {
+            iterations = Integer.parseInt(parts[0]);
+        } catch (NumberFormatException e) {
+            return false;
+        }
 
         if (iterations < 100000 || iterations > 1000000) {
             return false;
         }
 
-        byte[] salt = Base64.getDecoder().decode(parts[1]);
-        byte[] expectedHash = Base64.getDecoder().decode(parts[2]);
+        byte[] salt;
+        byte[] expectedHash;
 
-        if (salt.length != SALT_LENGTH || expectedHash.length != 32) {
+        try {
+            salt = Base64.getDecoder().decode(parts[1]);
+            expectedHash = Base64.getDecoder().decode(parts[2]);
+        } catch (IllegalArgumentException e) {
             return false;
         }
 
-        KeySpec spec = new PBEKeySpec(
+        if (salt.length != SALT_LENGTH
+                || expectedHash.length != 32) {
+            return false;
+        }
+
+        PBEKeySpec spec = new PBEKeySpec(
                 password, salt, iterations, KEY_LENGTH
         );
 
-        SecretKeyFactory factory =
-                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        try {
+            SecretKeyFactory factory =
+                    SecretKeyFactory.getInstance(
+                            "PBKDF2WithHmacSHA256"
+                    );
 
-        byte[] actualHash = factory.generateSecret(spec).getEncoded();
+            byte[] actualHash =
+                    factory.generateSecret(spec).getEncoded();
 
-        if (actualHash.length != expectedHash.length) {
-            return false;
+            return MessageDigest.isEqual(
+                    actualHash, expectedHash
+            );
+
+        } finally {
+            spec.clearPassword();
         }
-
-        int difference = 0;
-
-        for (int i = 0; i < actualHash.length; i++) {
-            difference |= actualHash[i] ^ expectedHash[i];
-        }
-
-        return difference == 0;
     }
 
-    // Register a new user
+    // ADD NEW USER - ADMIN ONLY
     public boolean addUser(User user, char[] password) {
-
-        String sql = "INSERT INTO users "
-                + "(username, password_hash, role) "
-                + "VALUES (?, ?, ?)";
 
         try {
 
+            if (!canManageUsers()) {
+                System.out.println(
+                        "Access denied: Only Admin can add users."
+                );
+                return false;
+            }
+
+            if (user == null
+                    || user.getUsername() == null
+                    || user.getUsername().trim().isEmpty()
+                    || !isValidRole(user.getRole())) {
+
+                System.out.println("Invalid user details.");
+                return false;
+            }
+
             String passwordHash = hashPassword(password);
+
+            String sql = "INSERT INTO users "
+                    + "(username, password_hash, role) "
+                    + "VALUES (?, ?, ?)";
 
             try (Connection conn = DBConnection.getConnection();
                  PreparedStatement pst = conn.prepareStatement(sql)) {
 
-                pst.setString(1, user.getUsername());
+                pst.setString(1, user.getUsername().trim());
                 pst.setString(2, passwordHash);
                 pst.setString(3, user.getRole());
 
@@ -114,30 +189,42 @@ public class UserDAO {
             }
 
         } catch (Exception e) {
-
-            System.out.println("Error adding user: " + e.getMessage());
+            System.out.println(
+                    "Add user error: " + e.getMessage()
+            );
             return false;
 
         } finally {
-            java.util.Arrays.fill(password, '\0');
+            if (password != null) {
+                Arrays.fill(password, '\0');
+            }
         }
     }
 
-    // Authenticate a user
+    // LOGIN - AVAILABLE TO ALL USERS
     public User login(String username, char[] password) {
+
+        if (username == null || username.trim().isEmpty()
+                || password == null) {
+            if (password != null) {
+                Arrays.fill(password, '\0');
+            }
+            return null;
+        }
 
         String sql = "SELECT * FROM users WHERE username = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            pst.setString(1, username);
+            pst.setString(1, username.trim());
 
             try (ResultSet rs = pst.executeQuery()) {
 
                 if (rs.next()) {
 
-                    String storedHash = rs.getString("password_hash");
+                    String storedHash =
+                            rs.getString("password_hash");
 
                     if (verifyPassword(password, storedHash)) {
 
@@ -153,18 +240,35 @@ public class UserDAO {
             }
 
         } catch (Exception e) {
-
-            System.out.println("Login error: " + e.getMessage());
+            System.out.println(
+                    "Login error: " + e.getMessage()
+            );
 
         } finally {
-            java.util.Arrays.fill(password, '\0');
+            Arrays.fill(password, '\0');
         }
 
         return null;
     }
 
-    // Update username and role
+    // UPDATE USER DETAILS - ADMIN ONLY
     public boolean updateUser(User user) {
+
+        if (!canManageUsers()) {
+            System.out.println(
+                    "Access denied: Only Admin can update users."
+            );
+            return false;
+        }
+
+        if (user == null
+                || user.getUsername() == null
+                || user.getUsername().trim().isEmpty()
+                || !isValidRole(user.getRole())) {
+
+            System.out.println("Invalid user details.");
+            return false;
+        }
 
         String sql = "UPDATE users SET username = ?, role = ? "
                 + "WHERE user_id = ?";
@@ -172,28 +276,36 @@ public class UserDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            pst.setString(1, user.getUsername());
+            pst.setString(1, user.getUsername().trim());
             pst.setString(2, user.getRole());
             pst.setInt(3, user.getUserId());
 
             return pst.executeUpdate() > 0;
 
         } catch (SQLException e) {
-
-            System.out.println("Error updating user: " + e.getMessage());
+            System.out.println(
+                    "Update user error: " + e.getMessage()
+            );
             return false;
         }
     }
 
-    // Update a user's password
+    // UPDATE PASSWORD - ADMIN ONLY
     public boolean updatePassword(int userId, char[] newPassword) {
-
-        String sql = "UPDATE users SET password_hash = ? "
-                + "WHERE user_id = ?";
 
         try {
 
+            if (!canManageUsers()) {
+                System.out.println(
+                        "Access denied: Only Admin can update passwords."
+                );
+                return false;
+            }
+
             String passwordHash = hashPassword(newPassword);
+
+            String sql = "UPDATE users SET password_hash = ? "
+                    + "WHERE user_id = ?";
 
             try (Connection conn = DBConnection.getConnection();
                  PreparedStatement pst = conn.prepareStatement(sql)) {
@@ -205,17 +317,27 @@ public class UserDAO {
             }
 
         } catch (Exception e) {
-
-            System.out.println("Error updating password: " + e.getMessage());
+            System.out.println(
+                    "Password update error: " + e.getMessage()
+            );
             return false;
 
         } finally {
-            java.util.Arrays.fill(newPassword, '\0');
+            if (newPassword != null) {
+                Arrays.fill(newPassword, '\0');
+            }
         }
     }
 
-    // Delete a user
+    // DELETE USER - ADMIN ONLY
     public boolean deleteUser(int userId) {
+
+        if (!canManageUsers()) {
+            System.out.println(
+                    "Access denied: Only Admin can delete users."
+            );
+            return false;
+        }
 
         String sql = "DELETE FROM users WHERE user_id = ?";
 
@@ -227,19 +349,28 @@ public class UserDAO {
             return pst.executeUpdate() > 0;
 
         } catch (SQLException e) {
-
-            System.out.println("Error deleting user: " + e.getMessage());
+            System.out.println(
+                    "Delete user error: " + e.getMessage()
+            );
             return false;
         }
     }
 
-    // Retrieve all users
+    // GET ALL USERS - ADMIN ONLY
     public List<User> getAllUsers() {
 
         List<User> users = new ArrayList<>();
 
-        String sql = "SELECT user_id, username, password_hash, "
-                + "role, created_at FROM users ORDER BY user_id DESC";
+        if (!canManageUsers()) {
+            System.out.println(
+                    "Access denied: Only Admin can view users."
+            );
+            return users;
+        }
+
+        // Do not retrieve password_hash when displaying users.
+        String sql = "SELECT user_id, username, role, created_at "
+                + "FROM users ORDER BY user_id DESC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql);
@@ -247,44 +378,49 @@ public class UserDAO {
 
             while (rs.next()) {
 
-                User user = new User(
+                users.add(new User(
                         rs.getInt("user_id"),
                         rs.getString("username"),
-                        rs.getString("password_hash"),
+                        "",
                         rs.getString("role"),
                         rs.getTimestamp("created_at")
-                );
-
-                users.add(user);
+                ));
             }
 
         } catch (SQLException e) {
-
-            System.out.println("Error retrieving users: " + e.getMessage());
+            System.out.println(
+                    "Get users error: " + e.getMessage()
+            );
         }
 
         return users;
     }
 
-    // Search users
+    // SEARCH USERS - ADMIN ONLY
     public List<User> searchUsers(String keyword) {
 
         List<User> users = new ArrayList<>();
 
-        String sql = "SELECT user_id, username, password_hash, "
-                + "role, created_at FROM users "
-                + "WHERE CAST(user_id AS CHAR) LIKE ? "
-                + "OR username LIKE ? OR role LIKE ? "
+        if (!canManageUsers()) {
+            System.out.println(
+                    "Access denied: Only Admin can search users."
+            );
+            return users;
+        }
+
+        String sql = "SELECT user_id, username, role, created_at "
+                + "FROM users "
+                + "WHERE username LIKE ? OR role LIKE ? "
                 + "ORDER BY user_id DESC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            String value = "%" + keyword + "%";
+            String search = "%"
+                    + (keyword == null ? "" : keyword) + "%";
 
-            pst.setString(1, value);
-            pst.setString(2, value);
-            pst.setString(3, value);
+            pst.setString(1, search);
+            pst.setString(2, search);
 
             try (ResultSet rs = pst.executeQuery()) {
 
@@ -293,7 +429,7 @@ public class UserDAO {
                     users.add(new User(
                             rs.getInt("user_id"),
                             rs.getString("username"),
-                            rs.getString("password_hash"),
+                            "",
                             rs.getString("role"),
                             rs.getTimestamp("created_at")
                     ));
@@ -301,8 +437,9 @@ public class UserDAO {
             }
 
         } catch (SQLException e) {
-
-            System.out.println("Error searching users: " + e.getMessage());
+            System.out.println(
+                    "Search users error: " + e.getMessage()
+            );
         }
 
         return users;

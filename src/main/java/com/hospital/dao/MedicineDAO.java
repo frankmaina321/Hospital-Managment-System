@@ -14,11 +14,41 @@ import java.util.List;
 
 public class MedicineDAO {
 
+    private String role = "";
+
+    // Set the currently logged-in user's role
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // Check whether the user can access medicines
+    private boolean canAccessMedicines() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Pharmacist")
+                || role.equalsIgnoreCase("Doctor");
+    }
+
+    // Check whether the user can manage medicines
+    private boolean canManageMedicines() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Pharmacist");
+    }
+
     // ==========================================
     // ADD MEDICINE
     // ==========================================
 
     public boolean addMedicine(Medicine medicine) {
+
+        if (!canManageMedicines()) {
+            System.out.println(
+                    "Access denied: You cannot add medicines.");
+            return false;
+        }
+
+        if (medicine == null) {
+            return false;
+        }
 
         String sql = "INSERT INTO medicines "
                 + "(medicine_name, quantity, unit_price, expiry_date) "
@@ -53,12 +83,21 @@ public class MedicineDAO {
         }
     }
 
-
     // ==========================================
     // UPDATE MEDICINE
     // ==========================================
 
     public boolean updateMedicine(Medicine medicine) {
+
+        if (!canManageMedicines()) {
+            System.out.println(
+                    "Access denied: You cannot update medicines.");
+            return false;
+        }
+
+        if (medicine == null) {
+            return false;
+        }
 
         String sql = "UPDATE medicines SET "
                 + "medicine_name=?, "
@@ -102,12 +141,17 @@ public class MedicineDAO {
         }
     }
 
-
     // ==========================================
     // DELETE MEDICINE
     // ==========================================
 
     public boolean deleteMedicine(int medicineId) {
+
+        if (!canManageMedicines()) {
+            System.out.println(
+                    "Access denied: You cannot delete medicines.");
+            return false;
+        }
 
         String sql = "DELETE FROM medicines WHERE medicine_id=?";
 
@@ -135,7 +179,6 @@ public class MedicineDAO {
         }
     }
 
-
     // ==========================================
     // GET ALL MEDICINES
     // ==========================================
@@ -143,6 +186,12 @@ public class MedicineDAO {
     public List<Medicine> getAllMedicines() {
 
         List<Medicine> medicines = new ArrayList<>();
+
+        if (!canAccessMedicines()) {
+            System.out.println(
+                    "Access denied: You cannot view medicines.");
+            return medicines;
+        }
 
         String sql = "SELECT medicine_id, medicine_name, "
                 + "quantity, unit_price, expiry_date "
@@ -173,7 +222,6 @@ public class MedicineDAO {
         return medicines;
     }
 
-
     // ==========================================
     // SEARCH MEDICINES
     // ==========================================
@@ -181,6 +229,12 @@ public class MedicineDAO {
     public List<Medicine> searchMedicines(String keyword) {
 
         List<Medicine> medicines = new ArrayList<>();
+
+        if (!canAccessMedicines()) {
+            System.out.println(
+                    "Access denied: You cannot search medicines.");
+            return medicines;
+        }
 
         String sql = "SELECT medicine_id, medicine_name, "
                 + "quantity, unit_price, expiry_date "
@@ -192,7 +246,8 @@ public class MedicineDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            String searchValue = "%" + keyword.trim() + "%";
+            String searchValue = "%"
+                    + (keyword == null ? "" : keyword.trim()) + "%";
 
             stmt.setString(1, searchValue);
             stmt.setString(2, searchValue);
@@ -215,7 +270,6 @@ public class MedicineDAO {
 
         return medicines;
     }
-
 
     // ==========================================
     // READ MEDICINE FROM DATABASE

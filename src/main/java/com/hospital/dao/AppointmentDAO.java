@@ -13,9 +13,34 @@ import java.util.List;
 
 public class AppointmentDAO {
 
+    private String role = "";
+
+    // Set the currently logged-in user's role
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // Admin, Receptionist and Doctor can view appointments
+    private boolean canAccessAppointments() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Receptionist")
+                || role.equalsIgnoreCase("Doctor");
+    }
+
+    // Admin and Receptionist can manage appointments
+    private boolean canManageAppointments() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Receptionist");
+    }
+
     // ADD APPOINTMENT
     public boolean addAppointment(Appointment appointment)
             throws SQLException {
+
+        if (!canManageAppointments()) {
+            throw new SQLException(
+                    "Access denied: You cannot add appointments.");
+        }
 
         String sql = "INSERT INTO appointments "
                 + "(patient_id, doctors_id, appointment_date, reason, status) "
@@ -24,12 +49,10 @@ public class AppointmentDAO {
         try (Connection conn = DBConnection.getConnection()) {
 
             if (conn == null) {
-                throw new SQLException(
-                        "Database connection is NULL.");
+                throw new SQLException("Database connection is NULL.");
             }
 
-            try (PreparedStatement pst =
-                    conn.prepareStatement(sql)) {
+            try (PreparedStatement pst = conn.prepareStatement(sql)) {
 
                 pst.setInt(1, appointment.getPatientId());
                 pst.setInt(2, appointment.getDoctorsId());
@@ -51,6 +74,11 @@ public class AppointmentDAO {
     public List<Appointment> getAllAppointments()
             throws SQLException {
 
+        if (!canAccessAppointments()) {
+            throw new SQLException(
+                    "Access denied: You cannot view appointments.");
+        }
+
         List<Appointment> appointments = new ArrayList<>();
 
         String sql = "SELECT * FROM appointments "
@@ -61,28 +89,7 @@ public class AppointmentDAO {
              ResultSet rs = pst.executeQuery()) {
 
             while (rs.next()) {
-
-                Appointment appointment = new Appointment();
-
-                appointment.setAppointmentId(
-                        rs.getInt("appointment_id"));
-
-                appointment.setPatientId(
-                        rs.getInt("patient_id"));
-
-                appointment.setDoctorsId(
-                        rs.getInt("doctors_id"));
-
-                appointment.setAppointmentDate(
-                        rs.getTimestamp("appointment_date"));
-
-                appointment.setReason(
-                        rs.getString("reason"));
-
-                appointment.setStatus(
-                        rs.getString("status"));
-
-                appointments.add(appointment);
+                appointments.add(mapAppointment(rs));
             }
         }
 
@@ -92,6 +99,11 @@ public class AppointmentDAO {
     // SEARCH APPOINTMENTS
     public List<Appointment> searchAppointments(String keyword)
             throws SQLException {
+
+        if (!canAccessAppointments()) {
+            throw new SQLException(
+                    "Access denied: You cannot search appointments.");
+        }
 
         List<Appointment> appointments = new ArrayList<>();
 
@@ -107,37 +119,16 @@ public class AppointmentDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            String search = "%" + keyword + "%";
+            String search = "%"
+                    + (keyword == null ? "" : keyword.trim()) + "%";
 
             for (int i = 1; i <= 6; i++) {
                 pst.setString(i, search);
             }
 
             try (ResultSet rs = pst.executeQuery()) {
-
                 while (rs.next()) {
-
-                    Appointment appointment = new Appointment();
-
-                    appointment.setAppointmentId(
-                            rs.getInt("appointment_id"));
-
-                    appointment.setPatientId(
-                            rs.getInt("patient_id"));
-
-                    appointment.setDoctorsId(
-                            rs.getInt("doctors_id"));
-
-                    appointment.setAppointmentDate(
-                            rs.getTimestamp("appointment_date"));
-
-                    appointment.setReason(
-                            rs.getString("reason"));
-
-                    appointment.setStatus(
-                            rs.getString("status"));
-
-                    appointments.add(appointment);
+                    appointments.add(mapAppointment(rs));
                 }
             }
         }
@@ -148,6 +139,11 @@ public class AppointmentDAO {
     // UPDATE APPOINTMENT
     public boolean updateAppointment(Appointment appointment)
             throws SQLException {
+
+        if (!canManageAppointments()) {
+            throw new SQLException(
+                    "Access denied: You cannot update appointments.");
+        }
 
         String sql = "UPDATE appointments SET "
                 + "patient_id = ?, "
@@ -175,6 +171,11 @@ public class AppointmentDAO {
     public boolean deleteAppointment(int appointmentId)
             throws SQLException {
 
+        if (!role.equalsIgnoreCase("Admin")) {
+            throw new SQLException(
+                    "Access denied: Only Admin can delete appointments.");
+        }
+
         String sql = "DELETE FROM appointments "
                 + "WHERE appointment_id = ?";
 
@@ -185,5 +186,32 @@ public class AppointmentDAO {
 
             return pst.executeUpdate() > 0;
         }
+    }
+
+    // Convert a database row into an Appointment object
+    private Appointment mapAppointment(ResultSet rs)
+            throws SQLException {
+
+        Appointment appointment = new Appointment();
+
+        appointment.setAppointmentId(
+                rs.getInt("appointment_id"));
+
+        appointment.setPatientId(
+                rs.getInt("patient_id"));
+
+        appointment.setDoctorsId(
+                rs.getInt("doctors_id"));
+
+        appointment.setAppointmentDate(
+                rs.getTimestamp("appointment_date"));
+
+        appointment.setReason(
+                rs.getString("reason"));
+
+        appointment.setStatus(
+                rs.getString("status"));
+
+        return appointment;
     }
 }

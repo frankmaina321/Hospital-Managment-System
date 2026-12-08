@@ -15,11 +15,17 @@ public class DoctorView extends JFrame {
 
     private final DoctorDAO doctorDAO = new DoctorDAO();
 
+    private final String role;
+    private final boolean canManageDoctors;
+
     private JTable doctorTable;
     private DefaultTableModel tableModel;
     private JTextField searchField;
 
-    // Colour theme
+    private JButton addButton;
+    private JButton editButton;
+    private JButton deleteButton;
+
     private final Color NAVY = new Color(25, 42, 86);
     private final Color DARK_NAVY = new Color(17, 29, 61);
     private final Color LIGHT_BACKGROUND = new Color(242, 245, 250);
@@ -29,7 +35,33 @@ public class DoctorView extends JFrame {
     private final Color ORANGE = new Color(224, 125, 45);
     private final Color WHITE = Color.WHITE;
 
-    public DoctorView() {
+    public DoctorView(String role) {
+
+    this.role = role == null ? "" : role.trim();
+
+    // Pass authenticated user's role to DoctorDAO
+    doctorDAO.setRole(this.role);
+
+    this.canManageDoctors =
+            this.role.equalsIgnoreCase("Admin");
+
+        boolean canViewDoctors =
+                canManageDoctors
+                || this.role.equalsIgnoreCase("Receptionist")
+                || this.role.equalsIgnoreCase("Doctor");
+
+        if (!canViewDoctors) {
+
+            JOptionPane.showMessageDialog(
+                    null,
+                    "You are not authorized to access Doctor Management.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            dispose();
+            return;
+        }
 
         setTitle("Hospital Management System - Doctors");
         setSize(1100, 650);
@@ -46,7 +78,7 @@ public class DoctorView extends JFrame {
         mainPanel.setBackground(LIGHT_BACKGROUND);
         mainPanel.setBorder(new EmptyBorder(0, 15, 15, 15));
 
-        // ================= HEADER =================
+        // HEADER
 
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(DARK_NAVY);
@@ -57,8 +89,9 @@ public class DoctorView extends JFrame {
         heading.setForeground(WHITE);
 
         JLabel subtitle = new JLabel(
-                "Register, search and manage hospital doctors"
+                "Register, search and manage hospital doctors | Role: " + role
         );
+
         subtitle.setFont(new Font("Arial", Font.PLAIN, 13));
         subtitle.setForeground(new Color(190, 205, 235));
 
@@ -76,12 +109,11 @@ public class DoctorView extends JFrame {
 
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
-        // ================= CENTER PANEL =================
+        // CENTER PANEL
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 12));
         centerPanel.setBackground(LIGHT_BACKGROUND);
 
-        // Search panel
         JPanel searchPanel = new JPanel(
                 new FlowLayout(FlowLayout.RIGHT, 10, 12)
         );
@@ -117,7 +149,7 @@ public class DoctorView extends JFrame {
 
         centerPanel.add(searchPanel, BorderLayout.NORTH);
 
-        // ================= DOCTORS TABLE =================
+        // DOCTORS TABLE
 
         String[] columns = {
             "Doctor ID",
@@ -158,7 +190,6 @@ public class DoctorView extends JFrame {
                 JTable.AUTO_RESIZE_ALL_COLUMNS
         );
 
-        // Table heading styling
         JTableHeader tableHeader = doctorTable.getTableHeader();
 
         tableHeader.setBackground(NAVY);
@@ -183,7 +214,7 @@ public class DoctorView extends JFrame {
 
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // ================= BUTTON PANEL =================
+        // BUTTON PANEL
 
         JPanel buttonPanel = new JPanel(
                 new FlowLayout(FlowLayout.CENTER, 12, 12)
@@ -199,18 +230,24 @@ public class DoctorView extends JFrame {
                 )
         );
 
-        JButton addButton = new JButton("Add Doctor");
-        JButton editButton = new JButton("Edit Selected");
-        JButton deleteButton = new JButton("Delete Selected");
+        addButton = new JButton("Add Doctor");
+        editButton = new JButton("Edit Selected");
+        deleteButton = new JButton("Delete Selected");
+
         JButton refreshButton = new JButton("Refresh");
         JButton closeButton = new JButton("Close");
 
-        // Button colours
         styleButton(addButton, GREEN);
         styleButton(editButton, BLUE);
         styleButton(deleteButton, RED);
         styleButton(refreshButton, NAVY);
         styleButton(closeButton, new Color(100, 110, 125));
+
+        // Only Admin can modify doctors.
+
+        addButton.setEnabled(canManageDoctors);
+        editButton.setEnabled(canManageDoctors);
+        deleteButton.setEnabled(canManageDoctors);
 
         buttonPanel.add(addButton);
         buttonPanel.add(editButton);
@@ -220,7 +257,7 @@ public class DoctorView extends JFrame {
 
         mainPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // ================= BUTTON ACTIONS =================
+        // BUTTON ACTIONS
 
         addButton.addActionListener(e -> showDoctorDialog(null));
 
@@ -244,7 +281,7 @@ public class DoctorView extends JFrame {
         setContentPane(mainPanel);
     }
 
-    // ================= BUTTON STYLING =================
+    // BUTTON STYLING
 
     private void styleButton(JButton button, Color backgroundColor) {
 
@@ -254,14 +291,30 @@ public class DoctorView extends JFrame {
         button.setFocusPainted(false);
         button.setBorderPainted(false);
         button.setOpaque(true);
-        button.setCursor(
-                new Cursor(Cursor.HAND_CURSOR)
-        );
-
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
         button.setPreferredSize(new Dimension(135, 38));
     }
 
-    // ================= LOAD DOCTORS =================
+    // PERMISSION CHECK
+
+    private boolean checkManagementPermission() {
+
+        if (!canManageDoctors) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only administrators can modify doctor records.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    // LOAD DOCTORS
 
     private void loadDoctors() {
 
@@ -270,7 +323,7 @@ public class DoctorView extends JFrame {
         displayDoctors(doctors);
     }
 
-    // ================= DISPLAY DOCTORS =================
+    // DISPLAY DOCTORS
 
     private void displayDoctors(List<Doctor> doctors) {
 
@@ -294,7 +347,7 @@ public class DoctorView extends JFrame {
         }
     }
 
-    // ================= SEARCH DOCTORS =================
+    // SEARCH DOCTORS
 
     private void searchDoctors() {
 
@@ -310,9 +363,13 @@ public class DoctorView extends JFrame {
         displayDoctors(doctors);
     }
 
-    // ================= ADD OR EDIT DOCTOR =================
+    // ADD OR EDIT DOCTOR
 
     private void showDoctorDialog(Doctor existingDoctor) {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         boolean editing = existingDoctor != null;
 
@@ -327,18 +384,29 @@ public class DoctorView extends JFrame {
 
             firstNameField.setText(existingDoctor.getFirstName());
             lastNameField.setText(existingDoctor.getLastName());
+
             specializationField.setText(
-                    existingDoctor.getSpecialization()
+                    existingDoctor.getSpecialization() == null
+                            ? ""
+                            : existingDoctor.getSpecialization()
             );
-            phoneField.setText(existingDoctor.getPhone());
-            emailField.setText(existingDoctor.getEmail());
+
+            phoneField.setText(
+                    existingDoctor.getPhone() == null
+                            ? ""
+                            : existingDoctor.getPhone()
+            );
+
+            emailField.setText(
+                    existingDoctor.getEmail() == null
+                            ? ""
+                            : existingDoctor.getEmail()
+            );
 
             if (existingDoctor.getDepertmentId() != null) {
 
                 departmentField.setText(
-                        String.valueOf(
-                                existingDoctor.getDepertmentId()
-                        )
+                        String.valueOf(existingDoctor.getDepertmentId())
                 );
             }
         }
@@ -452,7 +520,6 @@ public class DoctorView extends JFrame {
             );
 
             searchField.setText("");
-
             loadDoctors();
 
         } else {
@@ -464,9 +531,13 @@ public class DoctorView extends JFrame {
         }
     }
 
-    // ================= EDIT SELECTED DOCTOR =================
+    // EDIT SELECTED DOCTOR
 
     private void editSelectedDoctor() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         int selectedRow = doctorTable.getSelectedRow();
 
@@ -491,20 +562,22 @@ public class DoctorView extends JFrame {
             if (doctor.getDoctorsId() == doctorId) {
 
                 selectedDoctor = doctor;
-
                 break;
             }
         }
 
         if (selectedDoctor != null) {
-
             showDoctorDialog(selectedDoctor);
         }
     }
 
-    // ================= DELETE SELECTED DOCTOR =================
+    // DELETE SELECTED DOCTOR
 
     private void deleteSelectedDoctor() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         int selectedRow = doctorTable.getSelectedRow();
 
@@ -556,13 +629,12 @@ public class DoctorView extends JFrame {
         }
     }
 
-    // ================= RUN DOCTOR MANAGEMENT =================
+    // RUN DOCTOR MANAGEMENT
 
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-
-            new DoctorView().setVisible(true);
+            new DoctorView("Admin").setVisible(true);
         });
     }
 }

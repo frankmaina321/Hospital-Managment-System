@@ -13,8 +13,37 @@ import java.util.List;
 
 public class PrescriptionItemDAO {
 
+    private String role = "";
+
+    // Set user role
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // Check prescription item access
+    private boolean canAccessPrescriptionItems() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Doctor")
+                || role.equalsIgnoreCase("Pharmacist");
+    }
+
+    // Check prescription item management permission
+    private boolean canManagePrescriptionItems() {
+        return canAccessPrescriptionItems();
+    }
+
+    // Check prescription item deletion permission
+    private boolean canDeletePrescriptionItems() {
+        return role.equalsIgnoreCase("Admin");
+    }
+
     // Add a new prescription item
     public boolean addPrescriptionItem(PrescriptionItem item) {
+
+        if (!canManagePrescriptionItems()) {
+            System.out.println("ACCESS DENIED: You cannot add prescription items.");
+            return false;
+        }
 
         String sql = "INSERT INTO prescriptions_items "
                 + "(prescription_id, medicine_id, dosage, frequency, duration) "
@@ -33,13 +62,18 @@ public class PrescriptionItemDAO {
 
         } catch (SQLException e) {
             System.out.println("Error adding prescription item: " + e.getMessage());
-	    e.printStackTrace();
+            e.printStackTrace();
             return false;
         }
     }
 
     // Update an existing prescription item
     public boolean updatePrescriptionItem(PrescriptionItem item) {
+
+        if (!canManagePrescriptionItems()) {
+            System.out.println("ACCESS DENIED: You cannot update prescription items.");
+            return false;
+        }
 
         String sql = "UPDATE prescriptions_items SET "
                 + "prescription_id = ?, medicine_id = ?, "
@@ -67,6 +101,11 @@ public class PrescriptionItemDAO {
     // Delete a prescription item
     public boolean deletePrescriptionItem(int itemId) {
 
+        if (!canDeletePrescriptionItems()) {
+            System.out.println("ACCESS DENIED: Only Admin can delete prescription items.");
+            return false;
+        }
+
         String sql = "DELETE FROM prescriptions_items WHERE item_id = ?";
 
         try (Connection conn = DBConnection.getConnection();
@@ -86,6 +125,11 @@ public class PrescriptionItemDAO {
     public List<PrescriptionItem> getAllPrescriptionItems() {
 
         List<PrescriptionItem> items = new ArrayList<>();
+
+        if (!canAccessPrescriptionItems()) {
+            System.out.println("ACCESS DENIED: You cannot view prescription items.");
+            return items;
+        }
 
         String sql = "SELECT * FROM prescriptions_items ORDER BY item_id DESC";
 
@@ -119,6 +163,11 @@ public class PrescriptionItemDAO {
 
         List<PrescriptionItem> items = new ArrayList<>();
 
+        if (!canAccessPrescriptionItems()) {
+            System.out.println("ACCESS DENIED: You cannot search prescription items.");
+            return items;
+        }
+
         String sql = "SELECT * FROM prescriptions_items "
                 + "WHERE CAST(item_id AS CHAR) LIKE ? "
                 + "OR CAST(prescription_id AS CHAR) LIKE ? "
@@ -131,7 +180,9 @@ public class PrescriptionItemDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement pst = conn.prepareStatement(sql)) {
 
-            String search = "%" + keyword + "%";
+            String search = "%"
+                    + (keyword == null ? "" : keyword.trim())
+                    + "%";
 
             for (int i = 1; i <= 6; i++) {
                 pst.setString(i, search);

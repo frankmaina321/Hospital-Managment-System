@@ -18,6 +18,7 @@ import java.time.format.DateTimeParseException;
 public class MedicineView extends JFrame {
 
     private final MedicineDAO medicineDAO = new MedicineDAO();
+    private final String role;
 
     private JTextField txtMedicineName;
     private JTextField txtQuantity;
@@ -37,19 +38,63 @@ public class MedicineView extends JFrame {
     private final Color ORANGE = new Color(230, 126, 34);
     private final Color LIGHT = new Color(245, 247, 250);
 
-    public MedicineView() {
+    public MedicineView(String role) {
 
-        setTitle("Hospital Management System - Medicines Management");
-        setSize(1050, 700);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
-        getContentPane().setBackground(LIGHT);
+    this.role = role == null ? "" : role.trim();
 
-        add(createHeader(), BorderLayout.NORTH);
-        add(createMainPanel(), BorderLayout.CENTER);
+    // Pass authenticated user's role to MedicineDAO
+    medicineDAO.setRole(this.role);
 
-        loadMedicines();
+    if (!hasMedicineAccess()) {
+        JOptionPane.showMessageDialog(
+                null,
+                "Access denied. Only Admins and Pharmacists "
+                + "can access Medicines Management.",
+                "Access Denied",
+                JOptionPane.ERROR_MESSAGE
+        );
+
+        dispose();
+        return;
+    }
+
+    setTitle("Hospital Management System - Medicines Management");
+    setSize(1050, 700);
+    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+    setLocationRelativeTo(null);
+    setLayout(new BorderLayout(10, 10));
+    getContentPane().setBackground(LIGHT);
+
+    add(createHeader(), BorderLayout.NORTH);
+    add(createMainPanel(), BorderLayout.CENTER);
+
+    loadMedicines();
+}
+
+    // Check access permissions
+    private boolean hasMedicineAccess() {
+
+        return role != null
+                && (role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Pharmacist"));
+    }
+
+    // Check permission before performing an operation
+    private boolean checkManagementPermission() {
+
+        if (!hasMedicineAccess()) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "You do not have permission to manage medicines.",
+                    "Permission Denied",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return false;
+        }
+
+        return true;
     }
 
     // Header
@@ -139,6 +184,7 @@ public class MedicineView extends JFrame {
         btnUpdate.addActionListener(e -> updateMedicine());
         btnDelete.addActionListener(e -> deleteMedicine());
         btnClear.addActionListener(e -> clearForm());
+
         btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             loadMedicines();
@@ -396,11 +442,8 @@ public class MedicineView extends JFrame {
 
             price = new BigDecimal(priceText);
 
-            if (price.compareTo(BigDecimal.ZERO) < 0) {
-                throw new NumberFormatException();
-            }
-
-            if (price.scale() > 2) {
+            if (price.compareTo(BigDecimal.ZERO) < 0
+                    || price.scale() > 2) {
                 throw new NumberFormatException();
             }
 
@@ -449,6 +492,10 @@ public class MedicineView extends JFrame {
     // Add medicine
     private void addMedicine() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         Medicine medicine = getMedicineFromForm();
 
         if (medicine == null) {
@@ -481,6 +528,10 @@ public class MedicineView extends JFrame {
 
     // Update medicine
     private void updateMedicine() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (selectedMedicineId == -1) {
 
@@ -528,6 +579,10 @@ public class MedicineView extends JFrame {
 
     // Delete medicine
     private void deleteMedicine() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (selectedMedicineId == -1) {
 
@@ -631,17 +686,9 @@ public class MedicineView extends JFrame {
                 tableModel.getValueAt(row, 0).toString()
         );
 
-        txtMedicineName.setText(
-                valueAt(row, 1)
-        );
-
-        txtQuantity.setText(
-                valueAt(row, 2)
-        );
-
-        txtUnitPrice.setText(
-                valueAt(row, 3)
-        );
+        txtMedicineName.setText(valueAt(row, 1));
+        txtQuantity.setText(valueAt(row, 2));
+        txtUnitPrice.setText(valueAt(row, 3));
 
         String expiry = valueAt(row, 4);
 
@@ -671,11 +718,11 @@ public class MedicineView extends JFrame {
         medicineTable.clearSelection();
     }
 
-    // Main method
+    // Main method for standalone testing
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-            new MedicineView().setVisible(true);
+            new MedicineView("Admin").setVisible(true);
         });
     }
 }

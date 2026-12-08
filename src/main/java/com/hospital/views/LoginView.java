@@ -35,20 +35,20 @@ public class LoginView extends JFrame {
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(new Color(20, 40, 75));
         headerPanel.setBorder(
-            BorderFactory.createEmptyBorder(25, 15, 25, 15)
+                BorderFactory.createEmptyBorder(25, 15, 25, 15)
         );
 
         JLabel title = new JLabel(
-            "HOSPITAL MANAGEMENT SYSTEM",
-            SwingConstants.CENTER
+                "HOSPITAL MANAGEMENT SYSTEM",
+                SwingConstants.CENTER
         );
 
         title.setFont(new Font("Arial", Font.BOLD, 21));
         title.setForeground(Color.WHITE);
 
         JLabel subtitle = new JLabel(
-            "User Login Portal",
-            SwingConstants.CENTER
+                "User Login Portal",
+                SwingConstants.CENTER
         );
 
         subtitle.setFont(new Font("Arial", Font.PLAIN, 14));
@@ -63,7 +63,7 @@ public class LoginView extends JFrame {
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setBackground(Color.WHITE);
         formPanel.setBorder(
-            BorderFactory.createEmptyBorder(25, 35, 25, 35)
+                BorderFactory.createEmptyBorder(25, 35, 25, 35)
         );
 
         GridBagConstraints gbc = new GridBagConstraints();
@@ -97,17 +97,17 @@ public class LoginView extends JFrame {
 
         // BUTTONS
         JPanel buttonPanel = new JPanel(
-            new FlowLayout(FlowLayout.CENTER, 15, 10)
+                new FlowLayout(FlowLayout.CENTER, 15, 10)
         );
 
         buttonPanel.setBackground(Color.WHITE);
 
         JButton loginButton = createButton(
-            "Login", new Color(40, 167, 69)
+                "Login", new Color(40, 167, 69)
         );
 
         JButton clearButton = createButton(
-            "Clear", new Color(255, 152, 0)
+                "Clear", new Color(255, 152, 0)
         );
 
         buttonPanel.add(loginButton);
@@ -124,15 +124,15 @@ public class LoginView extends JFrame {
 
         // FOOTER
         JLabel footer = new JLabel(
-            "Hospital Management System | 2026",
-            SwingConstants.CENTER
+                "Hospital Management System | 2026",
+                SwingConstants.CENTER
         );
 
         footer.setOpaque(true);
         footer.setBackground(new Color(20, 40, 75));
         footer.setForeground(Color.WHITE);
         footer.setBorder(
-            BorderFactory.createEmptyBorder(12, 10, 12, 10)
+                BorderFactory.createEmptyBorder(12, 10, 12, 10)
         );
 
         mainPanel.add(footer, BorderLayout.SOUTH);
@@ -155,9 +155,7 @@ public class LoginView extends JFrame {
         button.setForeground(Color.WHITE);
         button.setFont(new Font("Arial", Font.BOLD, 14));
         button.setFocusPainted(false);
-        button.setCursor(
-            new Cursor(Cursor.HAND_CURSOR)
-        );
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
         return button;
     }
@@ -173,10 +171,10 @@ public class LoginView extends JFrame {
             Arrays.fill(password, '\0');
 
             JOptionPane.showMessageDialog(
-                this,
-                "Please enter both username and password.",
-                "Missing Information",
-                JOptionPane.WARNING_MESSAGE
+                    this,
+                    "Please enter both username and password.",
+                    "Missing Information",
+                    JOptionPane.WARNING_MESSAGE
             );
 
             return;
@@ -189,14 +187,16 @@ public class LoginView extends JFrame {
             if (user != null) {
 
                 JOptionPane.showMessageDialog(
-                    this,
-                    "Login successful. Welcome, "
-                    + user.getUsername() + "!"
+                        this,
+                        "Login successful. Welcome, "
+                        + user.getUsername() + "!"
                 );
 
+                // PASS USERNAME, ROLE AND USER ID
                 DashboardView dashboard = new DashboardView(
-                    user.getUsername(),
-                    user.getRole()
+                        user.getUsername(),
+                        user.getRole(),
+                        user.getUserId()
                 );
 
                 dashboard.setVisible(true);
@@ -206,10 +206,10 @@ public class LoginView extends JFrame {
             } else {
 
                 JOptionPane.showMessageDialog(
-                    this,
-                    "Invalid username or password.",
-                    "Login Failed",
-                    JOptionPane.ERROR_MESSAGE
+                        this,
+                        "Invalid username or password.",
+                        "Login Failed",
+                        JOptionPane.ERROR_MESSAGE
                 );
 
                 passwordField.setText("");
@@ -217,14 +217,17 @@ public class LoginView extends JFrame {
 
         } catch (Exception ex) {
 
-            Arrays.fill(password, '\0');
-
             JOptionPane.showMessageDialog(
-                this,
-                "Login error: " + ex.getMessage(),
-                "Database Error",
-                JOptionPane.ERROR_MESSAGE
+                    this,
+                    "Login error: " + ex.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE
             );
+
+        } finally {
+
+            // CLEAR PASSWORD FROM MEMORY
+            Arrays.fill(password, '\0');
         }
     }
 

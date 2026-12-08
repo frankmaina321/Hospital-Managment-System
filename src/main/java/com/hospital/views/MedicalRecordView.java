@@ -14,16 +14,11 @@ import javax.swing.table.JTableHeader;
 
 import java.awt.*;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public class MedicalRecordView extends JFrame {
-
-    // ==========================================
-    // COLOUR THEME
-    // ==========================================
 
     private final Color DARK_BLUE = new Color(23, 54, 93);
     private final Color LIGHT_BACKGROUND = new Color(241, 245, 249);
@@ -34,63 +29,84 @@ public class MedicalRecordView extends JFrame {
     private final Color ORANGE = new Color(234, 142, 36);
     private final Color TEXT_COLOR = new Color(51, 65, 85);
 
-    // ==========================================
-    // DATABASE
-    // ==========================================
-
-    private MedicalRecordDAO medicalRecordDAO;
-
-    // ==========================================
-    // FORM COMPONENTS
-    // ==========================================
+    private final MedicalRecordDAO medicalRecordDAO;
+    private final String role;
+    private final boolean canManageRecords;
+    private final boolean canDeleteRecords;
 
     private JTextField patientIdField;
     private JTextField doctorsIdField;
     private JTextField appointmentIdField;
+
     private JTextArea diagnosisArea;
     private JTextArea treatmentArea;
     private JTextArea notesArea;
-    private JTextField searchField;
 
-    // ==========================================
-    // TABLE COMPONENTS
-    // ==========================================
+    private JTextField searchField;
 
     private JTable recordTable;
     private DefaultTableModel tableModel;
-
-    // ==========================================
-    // STATISTICS
-    // ==========================================
 
     private JLabel totalLabel;
     private JLabel patientsLabel;
     private JLabel appointmentsLabel;
 
+    private JButton addButton;
+    private JButton updateButton;
+    private JButton deleteButton;
+
     private int selectedRecordId = -1;
 
     // ==========================================
-    // CONSTRUCTOR
-    // ==========================================
+// CONSTRUCTOR
+// ==========================================
 
-    public MedicalRecordView() {
+public MedicalRecordView(String role) {
 
-        medicalRecordDAO = new MedicalRecordDAO();
+    this.role = role == null ? "" : role.trim();
 
-        setTitle("Hospital Management System - Medical Records");
-        setSize(1350, 850);
-        setMinimumSize(new Dimension(1000, 700));
-        setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+    // Initialize DAO before checking permissions.
+    this.medicalRecordDAO = new MedicalRecordDAO();
 
-        getContentPane().setBackground(LIGHT_BACKGROUND);
-        setLayout(new BorderLayout());
+    // Pass authenticated user's role to MedicalRecordDAO
+    medicalRecordDAO.setRole(this.role);
 
-        add(createHeader(), BorderLayout.NORTH);
-        add(createMainContent(), BorderLayout.CENTER);
+    boolean isAdmin =
+            this.role.equalsIgnoreCase("Admin");
 
-        loadMedicalRecords();
+    boolean isDoctor =
+            this.role.equalsIgnoreCase("Doctor");
+
+    this.canManageRecords = isAdmin || isDoctor;
+    this.canDeleteRecords = isAdmin;
+
+    if (!canManageRecords) {
+
+        JOptionPane.showMessageDialog(
+                null,
+                "You do not have permission to access Medical Records.",
+                "Access Denied",
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        dispose();
+        return;
     }
+
+    setTitle("Hospital Management System - Medical Records");
+    setSize(1350, 850);
+    setMinimumSize(new Dimension(1000, 700));
+    setLocationRelativeTo(null);
+    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+
+    getContentPane().setBackground(LIGHT_BACKGROUND);
+    setLayout(new BorderLayout());
+
+    add(createHeader(), BorderLayout.NORTH);
+    add(createMainContent(), BorderLayout.CENTER);
+
+    loadMedicalRecords();
+}
 
     // ==========================================
     // HEADER
@@ -156,7 +172,7 @@ public class MedicalRecordView extends JFrame {
     }
 
     // ==========================================
-    // STATISTICS PANEL
+    // STATISTICS
     // ==========================================
 
     private JPanel createStatisticsPanel() {
@@ -190,10 +206,6 @@ public class MedicalRecordView extends JFrame {
         return panel;
     }
 
-    // ==========================================
-    // STATISTICS CARD
-    // ==========================================
-
     private JPanel createStatCard(
             String heading,
             JLabel value,
@@ -224,7 +236,7 @@ public class MedicalRecordView extends JFrame {
     }
 
     // ==========================================
-    // MEDICAL RECORD FORM
+    // FORM
     // ==========================================
 
     private JPanel createFormPanel() {
@@ -255,7 +267,6 @@ public class MedicalRecordView extends JFrame {
         panel.add(Box.createVerticalStrut(20));
 
         addFormField(panel, "Patient ID", patientIdField);
-
         addFormField(panel, "Doctor ID", doctorsIdField);
 
         addFormField(
@@ -264,33 +275,12 @@ public class MedicalRecordView extends JFrame {
                 appointmentIdField
         );
 
-        addTextAreaField(
-                panel,
-                "Diagnosis",
-                diagnosisArea,
-                3
-        );
-
-        addTextAreaField(
-                panel,
-                "Treatment",
-                treatmentArea,
-                3
-        );
-
-        addTextAreaField(
-                panel,
-                "Additional Notes",
-                notesArea,
-                3
-        );
+        addTextAreaField(panel, "Diagnosis", diagnosisArea, 3);
+        addTextAreaField(panel, "Treatment", treatmentArea, 3);
+        addTextAreaField(panel, "Additional Notes", notesArea, 3);
 
         return panel;
     }
-
-    // ==========================================
-    // TEXT AREA CREATION
-    // ==========================================
 
     private JTextArea createTextArea() {
 
@@ -299,15 +289,10 @@ public class MedicalRecordView extends JFrame {
         area.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
-
         area.setBorder(new EmptyBorder(6, 8, 6, 8));
 
         return area;
     }
-
-    // ==========================================
-    // TEXT FIELD STYLING
-    // ==========================================
 
     private void addFormField(
             JPanel panel,
@@ -322,8 +307,7 @@ public class MedicalRecordView extends JFrame {
         field.setMaximumSize(
                 new Dimension(Integer.MAX_VALUE, 36));
 
-        field.setFont(
-                new Font("Segoe UI", Font.PLAIN, 13));
+        field.setFont(new Font("Segoe UI", Font.PLAIN, 13));
 
         field.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(
@@ -336,10 +320,6 @@ public class MedicalRecordView extends JFrame {
         panel.add(field);
         panel.add(Box.createVerticalStrut(12));
     }
-
-    // ==========================================
-    // TEXT AREA FORM FIELD
-    // ==========================================
 
     private void addTextAreaField(
             JPanel panel,
@@ -393,7 +373,7 @@ public class MedicalRecordView extends JFrame {
     }
 
     // ==========================================
-    // MEDICAL RECORD TABLE PANEL
+    // TABLE
     // ==========================================
 
     private JPanel createTablePanel() {
@@ -402,8 +382,6 @@ public class MedicalRecordView extends JFrame {
 
         panel.setBackground(WHITE);
         panel.setBorder(new EmptyBorder(20, 20, 20, 20));
-
-        // TABLE HEADING AND SEARCH
 
         JPanel top = new JPanel(new BorderLayout(10, 10));
 
@@ -441,8 +419,6 @@ public class MedicalRecordView extends JFrame {
         top.add(heading, BorderLayout.WEST);
         top.add(searchPanel, BorderLayout.EAST);
 
-        // TABLE COLUMNS
-
         String[] columns = {
             "Record ID",
             "Patient ID",
@@ -457,8 +433,7 @@ public class MedicalRecordView extends JFrame {
         tableModel = new DefaultTableModel(columns, 0) {
 
             @Override
-            public boolean isCellEditable(
-                    int row, int column) {
+            public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
@@ -466,7 +441,6 @@ public class MedicalRecordView extends JFrame {
         recordTable = new JTable(tableModel);
 
         recordTable.setRowHeight(34);
-
         recordTable.setFont(
                 new Font("Segoe UI", Font.PLAIN, 12));
 
@@ -474,16 +448,11 @@ public class MedicalRecordView extends JFrame {
                 new Color(219, 234, 254));
 
         recordTable.setSelectionForeground(DARK_BLUE);
-
         recordTable.setGridColor(
                 new Color(226, 232, 240));
 
         recordTable.setShowVerticalLines(false);
-
-        recordTable.setAutoResizeMode(
-                JTable.AUTO_RESIZE_OFF);
-
-        // TABLE HEADER
+        recordTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
         JTableHeader tableHeader =
                 recordTable.getTableHeader();
@@ -497,8 +466,6 @@ public class MedicalRecordView extends JFrame {
         tableHeader.setPreferredSize(
                 new Dimension(0, 38));
 
-        // COLUMN WIDTHS
-
         int[] widths = {
             75, 80, 80, 105, 180, 180, 180, 155
         };
@@ -509,8 +476,6 @@ public class MedicalRecordView extends JFrame {
                     .getColumn(i)
                     .setPreferredWidth(widths[i]);
         }
-
-        // ALTERNATING ROW COLOURS
 
         DefaultTableCellRenderer renderer =
                 new DefaultTableCellRenderer() {
@@ -552,15 +517,12 @@ public class MedicalRecordView extends JFrame {
             }
         };
 
-        for (int i = 0;
-                i < recordTable.getColumnCount(); i++) {
+        for (int i = 0; i < recordTable.getColumnCount(); i++) {
 
             recordTable.getColumnModel()
                     .getColumn(i)
                     .setCellRenderer(renderer);
         }
-
-        // SELECT TABLE ROW
 
         recordTable.getSelectionModel()
                 .addListSelectionListener(e -> {
@@ -577,47 +539,29 @@ public class MedicalRecordView extends JFrame {
                 BorderFactory.createLineBorder(
                         new Color(226, 232, 240)));
 
-        // ACTION BUTTONS
+        addButton = createButton("Add Record", GREEN);
+        updateButton = createButton("Update", BLUE);
+        deleteButton = createButton("Delete", RED);
 
-        JButton addButton = createButton(
-                "Add Record", GREEN);
+        JButton clearButton = createButton("Clear Form", ORANGE);
+        JButton refreshButton = createButton("Refresh", DARK_BLUE);
 
-        JButton updateButton = createButton(
-                "Update", BLUE);
+        // Doctors can add and update, but cannot delete.
+        addButton.setEnabled(canManageRecords);
+        updateButton.setEnabled(canManageRecords);
+        deleteButton.setEnabled(canDeleteRecords);
 
-        JButton deleteButton = createButton(
-                "Delete", RED);
+        addButton.addActionListener(e -> addMedicalRecord());
+        updateButton.addActionListener(e -> updateMedicalRecord());
+        deleteButton.addActionListener(e -> deleteMedicalRecord());
 
-        JButton clearButton = createButton(
-                "Clear Form", ORANGE);
-
-        JButton refreshButton = createButton(
-                "Refresh", DARK_BLUE);
-
-        // BUTTON ACTIONS
-
-        addButton.addActionListener(
-                e -> addMedicalRecord());
-
-        updateButton.addActionListener(
-                e -> updateMedicalRecord());
-
-        deleteButton.addActionListener(
-                e -> deleteMedicalRecord());
-
-        clearButton.addActionListener(
-                e -> clearForm());
-
-        refreshButton.addActionListener(
-                e -> loadMedicalRecords());
-
-        // BUTTON TOOLBAR
+        clearButton.addActionListener(e -> clearForm());
+        refreshButton.addActionListener(e -> loadMedicalRecords());
 
         JPanel buttonPanel = new JPanel(
                 new GridLayout(1, 5, 8, 0));
 
         buttonPanel.setBackground(WHITE);
-
         buttonPanel.setBorder(
                 new EmptyBorder(8, 0, 0, 0));
 
@@ -626,8 +570,6 @@ public class MedicalRecordView extends JFrame {
         buttonPanel.add(deleteButton);
         buttonPanel.add(clearButton);
         buttonPanel.add(refreshButton);
-
-        // LIVE SEARCH
 
         searchField.getDocument().addDocumentListener(
                 new DocumentListener() {
@@ -648,13 +590,41 @@ public class MedicalRecordView extends JFrame {
             }
         });
 
-        // ADD COMPONENTS
-
         panel.add(top, BorderLayout.NORTH);
         panel.add(scrollPane, BorderLayout.CENTER);
         panel.add(buttonPanel, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    // ==========================================
+    // PERMISSION CHECKS
+    // ==========================================
+
+    private boolean checkManagementPermission() {
+
+        if (!canManageRecords) {
+
+            showError(
+                    "You do not have permission to manage medical records.");
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean checkDeletePermission() {
+
+        if (!canDeleteRecords) {
+
+            showError(
+                    "Only Admin users can delete medical records.");
+
+            return false;
+        }
+
+        return true;
     }
 
     // ==========================================
@@ -729,25 +699,43 @@ public class MedicalRecordView extends JFrame {
     // ==========================================
 
     private void addMedicalRecord() {
-        //BUTTON IS RESPONDING
-        JOptionPane.showMessageDialog(this, "Add Record button clicked Processing...");
-        
+
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         try {
-            
+
             MedicalRecord record = getFormRecord();
-            boolean saved = medicalRecordDAO.addMedicalRecord(record);
-            
+
+            boolean saved =
+                    medicalRecordDAO.addMedicalRecord(record);
+
             if (saved) {
-                JOptionPane.showMessageDialog(this, "SUCCESS! Medical record saved to the database");
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Medical record saved successfully!",
+                        "Success",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+
                 clearForm();
                 loadMedicalRecords();
-                
+
             } else {
-                JOptionPane.showMessageDialog(this, "The database did not save the record. " + "No rows were inserted. ", "Database warning", JOptionPane.WARNING_MESSAGE);
+
+                showError(
+                        "The database did not save the medical record.");
             }
-        } catch (Exception ex ) {
+
+        } catch (Exception ex) {
+
             ex.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Medical record registration failed:\n" + ex.getMessage(), "Medical Records Error", JOptionPane.ERROR_MESSAGE);
+
+            showError(
+                    "Medical record registration failed:\n"
+                    + ex.getMessage());
         }
     }
 
@@ -756,6 +744,10 @@ public class MedicalRecordView extends JFrame {
     // ==========================================
 
     private void updateMedicalRecord() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         if (selectedRecordId == -1) {
 
@@ -780,6 +772,10 @@ public class MedicalRecordView extends JFrame {
 
                 clearForm();
                 loadMedicalRecords();
+
+            } else {
+
+                showError("Medical record was not updated.");
             }
 
         } catch (IllegalArgumentException ex) {
@@ -799,6 +795,10 @@ public class MedicalRecordView extends JFrame {
     // ==========================================
 
     private void deleteMedicalRecord() {
+
+        if (!checkDeletePermission()) {
+            return;
+        }
 
         if (selectedRecordId == -1) {
 
@@ -829,6 +829,10 @@ public class MedicalRecordView extends JFrame {
 
                     clearForm();
                     loadMedicalRecords();
+
+                } else {
+
+                    showError("Medical record was not deleted.");
                 }
 
             } catch (SQLException ex) {
@@ -841,7 +845,7 @@ public class MedicalRecordView extends JFrame {
     }
 
     // ==========================================
-    // LOAD ALL MEDICAL RECORDS
+    // LOAD MEDICAL RECORDS
     // ==========================================
 
     private void loadMedicalRecords() {
@@ -869,8 +873,7 @@ public class MedicalRecordView extends JFrame {
 
         try {
 
-            String keyword =
-                    searchField.getText().trim();
+            String keyword = searchField.getText().trim();
 
             List<MedicalRecord> records =
                     medicalRecordDAO.searchMedicalRecords(keyword);
@@ -879,9 +882,8 @@ public class MedicalRecordView extends JFrame {
 
         } catch (SQLException ex) {
 
-            showError(
-                    "Medical record search failed:\n"
-                    + ex.getMessage());
+            System.err.println(
+                    "Medical record search failed: " + ex.getMessage());
         }
     }
 
@@ -1029,11 +1031,10 @@ public class MedicalRecordView extends JFrame {
                         UIManager.getSystemLookAndFeelClassName());
 
             } catch (Exception ex) {
-
-                // Use default appearance
+                System.err.println(ex.getMessage());
             }
 
-            new MedicalRecordView().setVisible(true);
+            new MedicalRecordView("Admin").setVisible(true);
         });
     }
 }

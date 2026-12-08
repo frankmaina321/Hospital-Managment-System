@@ -14,9 +14,33 @@ import java.util.List;
 
 public class MedicalRecordDAO {
 
+    private String role = "";
+
+    // Set the currently logged-in user's role
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // Admin and Doctor can access medical records
+    private boolean canAccessMedicalRecords() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Doctor");
+    }
+
+    // Admin and Doctor can add and update records
+    private boolean canManageMedicalRecords() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Doctor");
+    }
+
     // ADD MEDICAL RECORD
     public boolean addMedicalRecord(MedicalRecord record)
             throws SQLException {
+
+        if (!canManageMedicalRecords()) {
+            throw new SQLException(
+                    "Access denied: You cannot add medical records.");
+        }
 
         String sql = "INSERT INTO medical_records "
                 + "(patient_id, doctors_id, appointment_id, "
@@ -47,6 +71,11 @@ public class MedicalRecordDAO {
     public boolean updateMedicalRecord(MedicalRecord record)
             throws SQLException {
 
+        if (!canManageMedicalRecords()) {
+            throw new SQLException(
+                    "Access denied: You cannot update medical records.");
+        }
+
         String sql = "UPDATE medical_records SET "
                 + "patient_id = ?, doctors_id = ?, "
                 + "appointment_id = ?, diagnosis = ?, "
@@ -74,9 +103,14 @@ public class MedicalRecordDAO {
         }
     }
 
-    // DELETE MEDICAL RECORD
+    // DELETE MEDICAL RECORD - ADMIN ONLY
     public boolean deleteMedicalRecord(int recordId)
             throws SQLException {
+
+        if (!role.equalsIgnoreCase("Admin")) {
+            throw new SQLException(
+                    "Access denied: Only Admin can delete medical records.");
+        }
 
         String sql = "DELETE FROM medical_records WHERE record_id = ?";
 
@@ -92,6 +126,11 @@ public class MedicalRecordDAO {
     // GET ALL MEDICAL RECORDS
     public List<MedicalRecord> getAllMedicalRecords()
             throws SQLException {
+
+        if (!canAccessMedicalRecords()) {
+            throw new SQLException(
+                    "Access denied: You cannot view medical records.");
+        }
 
         List<MedicalRecord> records = new ArrayList<>();
 
@@ -113,6 +152,11 @@ public class MedicalRecordDAO {
     // SEARCH MEDICAL RECORDS
     public List<MedicalRecord> searchMedicalRecords(String keyword)
             throws SQLException {
+
+        if (!canAccessMedicalRecords()) {
+            throw new SQLException(
+                    "Access denied: You cannot search medical records.");
+        }
 
         if (keyword == null || keyword.trim().isEmpty()) {
             return getAllMedicalRecords();

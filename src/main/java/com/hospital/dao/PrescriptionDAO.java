@@ -13,11 +13,40 @@ import java.util.List;
 
 public class PrescriptionDAO {
 
+    private String role = "";
+
+    // SET USER ROLE
+    public void setRole(String role) {
+        this.role = role == null ? "" : role.trim();
+    }
+
+    // CHECK PRESCRIPTION ACCESS
+    private boolean canAccessPrescriptions() {
+        return role.equalsIgnoreCase("Admin")
+                || role.equalsIgnoreCase("Doctor")
+                || role.equalsIgnoreCase("Pharmacist");
+    }
+
+    // CHECK PRESCRIPTION MANAGEMENT PERMISSION
+    private boolean canManagePrescriptions() {
+        return canAccessPrescriptions();
+    }
+
+    // CHECK PRESCRIPTION DELETION PERMISSION
+    private boolean canDeletePrescriptions() {
+        return role.equalsIgnoreCase("Admin");
+    }
+
     // ==========================================
     // ADD PRESCRIPTION
     // ==========================================
 
     public boolean addPrescription(Prescription prescription) {
+
+        if (!canManagePrescriptions()) {
+            System.err.println("ACCESS DENIED: You cannot add prescriptions.");
+            return false;
+        }
 
         String sql = "INSERT INTO prescriptions "
                 + "(patient_id, doctors_id, prescription_date) "
@@ -50,12 +79,16 @@ public class PrescriptionDAO {
         }
     }
 
-
     // ==========================================
     // UPDATE PRESCRIPTION
     // ==========================================
 
     public boolean updatePrescription(Prescription prescription) {
+
+        if (!canManagePrescriptions()) {
+            System.err.println("ACCESS DENIED: You cannot update prescriptions.");
+            return false;
+        }
 
         String sql = "UPDATE prescriptions SET "
                 + "patient_id=?, doctors_id=?, prescription_date=? "
@@ -95,12 +128,16 @@ public class PrescriptionDAO {
         }
     }
 
-
     // ==========================================
     // DELETE PRESCRIPTION
     // ==========================================
 
     public boolean deletePrescription(int prescriptionId) {
+
+        if (!canDeletePrescriptions()) {
+            System.err.println("ACCESS DENIED: Only Admin can delete prescriptions.");
+            return false;
+        }
 
         String sql = "DELETE FROM prescriptions "
                 + "WHERE prescription_id=?";
@@ -127,7 +164,6 @@ public class PrescriptionDAO {
         }
     }
 
-
     // ==========================================
     // GET ALL PRESCRIPTIONS
     // ==========================================
@@ -135,6 +171,11 @@ public class PrescriptionDAO {
     public List<Prescription> getAllPrescriptions() {
 
         List<Prescription> prescriptions = new ArrayList<>();
+
+        if (!canAccessPrescriptions()) {
+            System.err.println("ACCESS DENIED: You cannot view prescriptions.");
+            return prescriptions;
+        }
 
         String sql = "SELECT prescription_id, patient_id, "
                 + "doctors_id, prescription_date "
@@ -167,7 +208,6 @@ public class PrescriptionDAO {
         return prescriptions;
     }
 
-
     // ==========================================
     // SEARCH PRESCRIPTIONS
     // ==========================================
@@ -175,6 +215,11 @@ public class PrescriptionDAO {
     public List<Prescription> searchPrescriptions(String keyword) {
 
         List<Prescription> prescriptions = new ArrayList<>();
+
+        if (!canAccessPrescriptions()) {
+            System.err.println("ACCESS DENIED: You cannot search prescriptions.");
+            return prescriptions;
+        }
 
         String sql = "SELECT prescription_id, patient_id, "
                 + "doctors_id, prescription_date "
@@ -187,7 +232,9 @@ public class PrescriptionDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            String searchValue = "%" + keyword.trim() + "%";
+            String searchValue = "%"
+                    + (keyword == null ? "" : keyword.trim())
+                    + "%";
 
             stmt.setString(1, searchValue);
             stmt.setString(2, searchValue);
@@ -209,7 +256,6 @@ public class PrescriptionDAO {
 
         return prescriptions;
     }
-
 
     // ==========================================
     // READ PRESCRIPTION FROM DATABASE
@@ -241,4 +287,3 @@ public class PrescriptionDAO {
         return prescription;
     }
 }
-

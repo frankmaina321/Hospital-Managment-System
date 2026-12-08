@@ -19,3 +19,16 @@ nbdist/
 .env
 .env.*
 !.env.example
+db.properties
+
+# Java compiled files
+*.class
+
+# Database backups and dumps
+*.sql.bak
+*.dump
+*.backup
+
+# Operating system files
+.DS_Store
+Thumbs.db

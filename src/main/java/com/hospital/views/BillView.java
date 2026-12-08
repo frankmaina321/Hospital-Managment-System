@@ -17,6 +17,10 @@ public class BillView extends JFrame {
     private final BillDAO billDAO = new BillDAO();
     private final PatientDAO patientDAO = new PatientDAO();
 
+    private final String role;
+    private final boolean canManageBills;
+    private final boolean canDeleteBills;
+
     private JComboBox<PatientChoice> patientCombo;
     private JComboBox<String> statusCombo;
 
@@ -25,6 +29,11 @@ public class BillView extends JFrame {
 
     private JTable billTable;
     private DefaultTableModel tableModel;
+
+    private JButton addButton;
+    private JButton updateButton;
+    private JButton deleteButton;
+    private JButton clearButton;
 
     private int selectedBillId = -1;
 
@@ -35,7 +44,28 @@ public class BillView extends JFrame {
     private final Color ORANGE = new Color(230, 126, 34);
     private final Color GREY = new Color(236, 240, 241);
 
-    public BillView() {
+    public BillView(String role) {
+
+        this.role = role == null ? "" : role.trim();
+	billDAO.setRole(this.role);
+
+        boolean authorized =
+                this.role.equalsIgnoreCase("Admin")
+                || this.role.equalsIgnoreCase("Receptionist")
+                || this.role.equalsIgnoreCase("Accountant");
+
+        this.canManageBills = authorized;
+        this.canDeleteBills =
+                this.role.equalsIgnoreCase("Admin");
+
+        if (!authorized) {
+            JOptionPane.showMessageDialog(
+                    null,
+                    "Access denied! You are not authorized to access Billing."
+            );
+            dispose();
+            return;
+        }
 
         setTitle("Billing Management");
         setSize(1100, 700);
@@ -44,6 +74,13 @@ public class BillView extends JFrame {
         setLayout(new BorderLayout(10, 10));
 
         getContentPane().setBackground(GREY);
+
+        initializeComponents();
+        loadPatients();
+        loadBills();
+    }
+
+    private void initializeComponents() {
 
         // HEADER
         JPanel header = new JPanel();
@@ -95,10 +132,11 @@ public class BillView extends JFrame {
 
         buttonPanel.setBackground(GREY);
 
-        JButton addButton = createButton("Add", GREEN);
-        JButton updateButton = createButton("Update", BLUE);
-        JButton deleteButton = createButton("Delete", RED);
-        JButton clearButton = createButton("Clear", ORANGE);
+        addButton = createButton("Add", GREEN);
+        updateButton = createButton("Update", BLUE);
+        deleteButton = createButton("Delete", RED);
+        clearButton = createButton("Clear", ORANGE);
+
         JButton refreshButton = createButton("Refresh", NAVY);
         JButton closeButton = createButton("Close", Color.GRAY);
 
@@ -108,6 +146,9 @@ public class BillView extends JFrame {
         buttonPanel.add(clearButton);
         buttonPanel.add(refreshButton);
         buttonPanel.add(closeButton);
+
+        // APPLY ROLE PERMISSIONS
+        applyRolePermissions();
 
         JPanel topPanel = new JPanel(new BorderLayout(5, 5));
         topPanel.setBackground(GREY);
@@ -194,12 +235,46 @@ public class BillView extends JFrame {
                 selectTableRow();
             }
         });
+    }
 
-        // INITIAL DATA
-        loadPatients();
-        loadBills();
+    // ROLE PERMISSIONS
+    private void applyRolePermissions() {
 
-        setVisible(true);
+        addButton.setEnabled(canManageBills);
+        updateButton.setEnabled(canManageBills);
+        clearButton.setEnabled(canManageBills);
+
+        deleteButton.setEnabled(canDeleteBills);
+
+        patientCombo.setEnabled(canManageBills);
+        amountField.setEnabled(canManageBills);
+        statusCombo.setEnabled(canManageBills);
+    }
+
+    private boolean checkManagementPermission() {
+
+        if (!canManageBills) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "You do not have permission to manage bills."
+            );
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean checkDeletePermission() {
+
+        if (!canDeleteBills) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only administrators can delete bills."
+            );
+            return false;
+        }
+
+        return true;
     }
 
     // BUTTON DESIGN
@@ -272,8 +347,10 @@ public class BillView extends JFrame {
 
         if (patientCombo.getSelectedItem() == null) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please select a patient.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a patient."
+            );
 
             return false;
         }
@@ -282,8 +359,10 @@ public class BillView extends JFrame {
 
         if (amount.isEmpty()) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please enter the total amount.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter the total amount."
+            );
 
             return false;
         }
@@ -293,15 +372,21 @@ public class BillView extends JFrame {
             BigDecimal value = new BigDecimal(amount);
 
             if (value.compareTo(BigDecimal.ZERO) <= 0) {
-                JOptionPane.showMessageDialog(this,
-                        "Amount must be greater than zero.");
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Amount must be greater than zero."
+                );
+
                 return false;
             }
 
         } catch (NumberFormatException e) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Enter a valid amount, for example 2500.00");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Enter a valid amount, for example 2500.00"
+            );
 
             return false;
         }
@@ -325,32 +410,46 @@ public class BillView extends JFrame {
     // ADD BILL
     private void addBill() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         if (!validateForm()) {
             return;
         }
 
         if (billDAO.addBill(getFormData())) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Bill added successfully!");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Bill added successfully!"
+            );
 
             loadBills();
             clearForm();
 
         } else {
 
-            JOptionPane.showMessageDialog(this,
-                    "Failed to add bill. Check the console.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Failed to add bill. Check the console."
+            );
         }
     }
 
     // UPDATE BILL
     private void updateBill() {
 
+        if (!checkManagementPermission()) {
+            return;
+        }
+
         if (selectedBillId == -1) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please select a bill from the table.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a bill from the table."
+            );
 
             return;
         }
@@ -364,26 +463,36 @@ public class BillView extends JFrame {
 
         if (billDAO.updateBill(bill)) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Bill updated successfully!");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Bill updated successfully!"
+            );
 
             loadBills();
             clearForm();
 
         } else {
 
-            JOptionPane.showMessageDialog(this,
-                    "Failed to update bill.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Failed to update bill."
+            );
         }
     }
 
     // DELETE BILL
     private void deleteBill() {
 
+        if (!checkDeletePermission()) {
+            return;
+        }
+
         if (selectedBillId == -1) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Please select a bill to delete.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a bill to delete."
+            );
 
             return;
         }
@@ -399,16 +508,20 @@ public class BillView extends JFrame {
 
             if (billDAO.deleteBill(selectedBillId)) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Bill deleted successfully!");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Bill deleted successfully!"
+                );
 
                 loadBills();
                 clearForm();
 
             } else {
 
-                JOptionPane.showMessageDialog(this,
-                        "Failed to delete bill.");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to delete bill."
+                );
             }
         }
     }
@@ -452,6 +565,10 @@ public class BillView extends JFrame {
                 tableModel.getValueAt(row, 1).toString()
         );
 
+        if (!canManageBills) {
+            return;
+        }
+
         selectPatient(patientId);
 
         amountField.setText(
@@ -477,6 +594,10 @@ public class BillView extends JFrame {
 
     // CLEAR FORM
     private void clearForm() {
+
+        if (!checkManagementPermission()) {
+            return;
+        }
 
         selectedBillId = -1;
 
@@ -518,8 +639,8 @@ public class BillView extends JFrame {
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {
-            new BillView();
+            BillView view = new BillView("Admin");
+            view.setVisible(true);
         });
     }
 }
-
